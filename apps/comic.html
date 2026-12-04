@@ -71,11 +71,19 @@ body.arrastrando #soltar{border-color:var(--verde);background:#f4f7f0}
 #soltar dd{margin:0;color:var(--tenue)}
 #error{color:#a23a2a;margin:14px 0 0}
 #error:empty{display:none}
-#lupa{position:absolute;z-index:5;touch-action:none;cursor:grab;outline:2px solid var(--verde);border-radius:2px;
-  box-shadow:0 3px 14px rgba(0,0,0,.35);background:#fff}
+#lupa{position:absolute;z-index:5;touch-action:none;cursor:grab;border-radius:2px;
+  box-shadow:0 0 0 2px var(--verde),0 3px 14px rgba(0,0,0,.35);background:#fff}
+#lupa.oval{border-radius:50%}
+#lupa-asa{position:absolute;right:-8px;bottom:-8px;width:20px;height:20px;touch-action:none;cursor:nwse-resize;
+  background:#fff;border:2px solid var(--verde);border-radius:2px}
+#lupa-asa::before{content:"";position:absolute;inset:-10px}
+#lupa-asa::after{content:"";position:absolute;right:3px;bottom:3px;width:7px;height:7px;
+  border-right:2px solid var(--verde);border-bottom:2px solid var(--verde)}
+#lupa-forma i{display:block;margin:auto;width:18px;height:11px;border:2px solid currentColor;border-radius:1px}
+#lupa.oval #lupa-forma i{border-radius:50%}
 #lupa.arrastre{cursor:grabbing}
 #lupa[hidden],body:not(.leyendo) #lupa{display:none}
-#lupa canvas{display:block;width:100%;height:100%}
+#lupa canvas{display:block;width:100%;height:100%;border-radius:inherit}
 #lupa-botones{position:absolute;left:100%;top:-2px;margin-left:8px;display:flex;flex-direction:column;gap:4px;align-items:center}
 #lupa.izq #lupa-botones{left:auto;right:100%;margin:0 8px 0 0}
 #lupa-botones button{width:38px;height:38px;padding:0;font-size:18px;line-height:1;background:#fff;color:var(--tinta);border-color:var(--verde)}
@@ -115,7 +123,7 @@ body.arrastrando #soltar{border-color:var(--verde);background:#f4f7f0}
         <dt>espacio</dt><dd>bajar y, al final, pasar de página (mayús + espacio retrocede)</dd>
         <dt>inicio / fin</dt><dd>primera / última página</dd>
         <dt>m · a · s · b</dt><dd>modo · ajuste · sentido · fondo</dd>
-        <dt>l · + −</dt><dd>lupa arrastrable · aumentar / alejar</dd>
+        <dt>l · + −</dt><dd>lupa arrastrable · aumentar / alejar (esquina: tamaño; botón: forma)</dd>
         <dt>f · h · o</dt><dd>pantalla completa · ocultar controles · abrir</dd>
         <dt>toque</dt><dd>bordes para pasar de página, centro para ocultar controles, deslizar</dd>
       </dl>
@@ -129,7 +137,9 @@ body.arrastrando #soltar{border-color:var(--verde);background:#f4f7f0}
       <button id="lupa-mas" aria-label="aumentar" title="aumentar (+)">+</button>
       <button id="lupa-menos" aria-label="alejar" title="alejar (−)">−</button>
       <span id="lupa-z"></span>
+      <button id="lupa-forma" aria-label="cambiar forma" title="forma: rectángulo / óvalo"><i></i></button>
     </div>
+    <div id="lupa-asa" title="arrastra para cambiar el tamaño"></div>
   </div>
   <div id="aviso" aria-live="polite"></div>
 </main>
@@ -302,7 +312,7 @@ return ret;
 
   const MODOS = ['simple', 'doble', 'tira'];
   const AJUSTES = ['entera', 'alto', 'ancho', 'real'];
-  const A = { modo: 'simple', ajuste: 'entera', sentido: 'ltr', fondo: 'blanco', zoom: 2.5 };
+  const A = { modo: 'simple', ajuste: 'entera', sentido: 'ltr', fondo: 'blanco', zoom: 2.5, lw: 400, lh: 180, forma: 'rect' };
   try {
     const g = JSON.parse(localStorage.getItem('comic:ajustes') || '{}');
     if (MODOS.includes(g.modo)) A.modo = g.modo;
@@ -310,6 +320,8 @@ return ret;
     if (g.sentido === 'rtl') A.sentido = 'rtl';
     if (g.fondo === 'negro') A.fondo = 'negro';
     if (g.zoom >= 1.5 && g.zoom <= 8) A.zoom = +g.zoom;
+    if (g.lw >= 120 && g.lh >= 60) { A.lw = +g.lw; A.lh = +g.lh; }
+    if (g.forma === 'oval') A.forma = 'oval';
   } catch (e) {}
 
   const nuevo = () => ({ clave: '', paginas: [], indice: 0, mostradas: 1, cache: new Map(), dims: [], vistos: new Map(), ficha: 0, worker: null });
@@ -326,7 +338,8 @@ return ret;
   }
   function colocarLupa() {
     const vw = visor.clientWidth, vh = visor.clientHeight;
-    L.w = Math.round(Math.min(400, vw * 0.8)); L.h = Math.round(Math.min(180, vh * 0.5));
+    L.w = Math.round(Math.max(Math.min(120, vw), Math.min(vw, A.lw)));
+    L.h = Math.round(Math.max(Math.min(60, vh), Math.min(vh, A.lh)));
     if (L.x === null) { L.x = (vw - L.w) / 2; L.y = (vh - L.h) / 3; }
     L.x = Math.max(0, Math.min(vw - L.w, L.x)); L.y = Math.max(0, Math.min(vh - L.h, L.y));
     lupa.style.width = L.w + 'px'; lupa.style.height = L.h + 'px';
@@ -389,6 +402,24 @@ return ret;
   const soltarLupa = () => { agarre = null; lupa.classList.remove('arrastre'); };
   lupa.addEventListener('pointerup', soltarLupa);
   lupa.addEventListener('pointercancel', soltarLupa);
+  // esquina inferior derecha: cambia ancho y alto libremente
+  const asa = $('#lupa-asa');
+  let estira = null;
+  asa.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault(); ev.stopPropagation();
+    asa.setPointerCapture(ev.pointerId);
+    estira = { x: ev.clientX, y: ev.clientY, w: L.w, h: L.h };
+  });
+  asa.addEventListener('pointermove', (ev) => {
+    if (!estira) return;
+    A.lw = Math.max(120, Math.min(visor.clientWidth - L.x, estira.w + ev.clientX - estira.x));
+    A.lh = Math.max(60, Math.min(visor.clientHeight - L.y, estira.h + ev.clientY - estira.y));
+    colocarLupa(); pedirLupa();
+  });
+  const soltarAsa = () => { if (estira) { estira = null; pintarAjustes(); } };
+  asa.addEventListener('pointerup', soltarAsa);
+  asa.addEventListener('pointercancel', soltarAsa);
+  $('#lupa-forma').addEventListener('click', () => { A.forma = A.forma === 'oval' ? 'rect' : 'oval'; pintarAjustes(); });
   $('#lupa-mas').addEventListener('click', () => zoomLupa(0.5));
   $('#lupa-menos').addEventListener('click', () => zoomLupa(-0.5));
   $('#b-lupa').addEventListener('click', alternarLupa);
@@ -416,6 +447,7 @@ return ret;
     $('#b-fondo').textContent = 'fondo: ' + A.fondo;
     $('#b-lupa').textContent = 'lupa: ' + (L.activa ? 'sí' : 'no');
     $('#lupa-z').textContent = A.zoom + '×';
+    lupa.classList.toggle('oval', A.forma === 'oval');
     $('#deslizador').dir = A.modo !== 'tira' && A.sentido === 'rtl' ? 'rtl' : 'ltr';
     try { localStorage.setItem('comic:ajustes', JSON.stringify(A)); } catch (e) {}
   }
