@@ -48,6 +48,8 @@ button:disabled{opacity:.45;cursor:default}
 #sel{position:absolute;border:1px solid var(--ac);box-shadow:0 0 0 1px rgba(255,255,255,.7);pointer-events:none}
 #sel b{position:absolute;width:11px;height:11px;background:#fff;border:1px solid var(--ac);border-radius:2px;pointer-events:auto;margin:-6px 0 0 -6px}
 #empty{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;max-width:80%;border:1px dashed #b9b9b2;border-radius:2px;padding:34px 30px;color:var(--mut);text-align:center;background:#fff;cursor:pointer}
+#note{position:absolute;left:12px;right:12px;top:12px;z-index:5;background:#fff;border:1px solid var(--warn);border-radius:2px;padding:8px 30px 8px 10px;color:#6b3d1c;white-space:pre-wrap;word-break:break-word;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+#note button{position:absolute;right:4px;top:4px;border-color:transparent;min-height:20px;padding:0 6px}
 #bar2{display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid var(--line);flex:none}
 #clock{min-width:150px;font-variant-numeric:tabular-nums}
 #bar2 .sp{flex:1}
@@ -146,6 +148,7 @@ button:disabled{opacity:.45;cursor:default}
 <section id="work">
   <div id="stage">
     <div id="frame"><canvas id="cv"></canvas><div id="sel" hidden><b data-h="nw"></b><b data-h="n"></b><b data-h="ne"></b><b data-h="e"></b><b data-h="se"></b><b data-h="s"></b><b data-h="sw"></b><b data-h="w"></b></div></div>
+    <div id="note" hidden><span></span><button title="cerrar">×</button></div>
     <div id="empty">arrastra videos e imágenes aquí o pulsa para elegirlos</div>
   </div>
   <div id="bar2">
@@ -275,6 +278,9 @@ let layers=[],uid=0,selId=0,t=0,playing=false,clock0=0,t0=0,busy=false,cancel=fa
 const cv=$('#cv'),ctx=cv.getContext('2d',{alpha:false}),frame=$('#frame'),stage=$('#stage'),selEl=$('#sel'),rows=$('#rows');
 const statusEl=$('#status');
 const status=(m,err)=>{statusEl.textContent=m||'';statusEl.classList.toggle('err',!!err);};
+const noteEl=$('#note');
+const note=m=>{noteEl.hidden=!m;noteEl.firstElementChild.textContent=m||'';};
+noteEl.lastElementChild.onclick=()=>note('');
 const sel=()=>layers.find(L=>L.id===selId)||null;
 const D=()=>compDur(layers,+cfg.dur||0);
 
@@ -324,9 +330,30 @@ async function probe(L){
     L.mb={input,vt:vok?vt:null,at:aok?at:null,hasAudio:!!at};
   }catch(e){L.mb=null;}
 }
+const CODECS={avc:'H.264',hevc:'HEVC (H.265)',vp8:'VP8',vp9:'VP9',av1:'AV1'};
+// nombre legible del códec de video de un archivo, para explicar por qué no abre
+async function codecName(file){
+  if(!MB)return '';
+  let input=null;
+  try{
+    input=new MB.Input({source:new MB.BlobSource(file),formats:MB.ALL_FORMATS});
+    const vt=await input.getPrimaryVideoTrack();
+    if(!vt)return '';
+    const id=String(vt.internalCodecId||'');
+    return CODECS[vt.codec]||(/^ap(c|4)/.test(id)?'ProRes':id);
+  }catch(e){return '';}
+  finally{if(input)try{input.dispose();}catch(e){}}
+}
 async function attach(L,file){
   if(L.kind==='video'){
-    const el=await loadVideo(file);
+    let el=null,why='';
+    try{el=await loadVideo(file);}catch(err){why=err&&err.message||String(err);}
+    // algunos navegadores abren solo el audio de un códec que no decodifican: sin imagen no sirve
+    if(el&&!el.videoWidth){URL.revokeObjectURL(el.src);el.removeAttribute('src');el.load();el=null;}
+    if(!el){
+      const c=await codecName(file);
+      throw new Error(c?'video en '+c+', que este navegador no decodifica':(why||'el navegador no pudo decodificar la imagen'));
+    }
     L.el=el;L.nw=el.videoWidth||16;L.nh=el.videoHeight||9;L.sdur=isFinite(el.duration)?el.duration:0;
   }else{
     const bmp=await createImageBitmap(file);L.bmp=bmp;L.nw=bmp.width;L.nh=bmp.height;
@@ -336,7 +363,7 @@ async function attach(L,file){
 }
 async function addFiles(list){
   const files=[...list].filter(f=>isVid(f)||isImg(f));if(!files.length||busy)return;
-  const fail=[],added=[];let linked=0;
+  const fail=[],added=[];let linked=0;note('');
   for(let n=0;n<files.length;n++){
     const f=files[n];status('leyendo '+(n+1)+'/'+files.length+'…');
     const kind=isVid(f)?'video':'image';
@@ -355,7 +382,8 @@ async function addFiles(list){
   const dd=D();for(const L of added)L.end=Math.max(L.end,dd);
   const fresh=layers.length>1&&added.length>1;
   if(fresh)tile(); // varios archivos de una vez: mosaico directo
-  status(fail.length?'no se pudo leer: '+fail.join(', '):(linked?linked+' capa(s) enlazada(s)':''),fail.length>0);
+  status(linked?linked+' capa(s) enlazada(s)':'');
+  if(fail.length)note('No se pudo abrir:\n· '+fail.join('\n· ')+'\n\nLos .mov del iPhone suelen venir en HEVC y los de cámaras o editores en ProRes. Conviértelos a H.264 (mp4 o mov) o prueba en otro navegador.');
   refresh();
 }
 $('#add').onclick=()=>$('#file').click();
