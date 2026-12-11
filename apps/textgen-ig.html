@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TXT·IG — generador tipográfico</title>
+<title>TXT·IG — texto, imagen y capas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
@@ -100,6 +100,8 @@
   }
 
   .canvas-wrap {
+    user-select: none;
+    -webkit-user-select: none;
     background: white;
     box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 8px 24px rgba(0,0,0,0.04);
     position: relative;
@@ -111,8 +113,7 @@
   }
 
   /* ============================================================
-     CAJA DE TEXTO — capa de interacción (DOM, no toca el canvas,
-     así la exportación sale 100% limpia sin esfuerzo).
+     OVERLAY — capa de interacción en DOM sobre el canvas.
      El overlay cubre el wrap; sus hijos posicionan en % (0–1),
      por lo que escalan solos con el formato y el resize.
      ============================================================ */
@@ -121,17 +122,6 @@
     inset: 0;
     pointer-events: none;   /* solo el rect y las asas capturan */
     z-index: 5;
-  }
-  .box-overlay.hidden-guides .box-rect { display: none; }
-  .box-rect {
-    position: absolute;
-    box-sizing: border-box;
-    border: 1.5px solid var(--accent);
-    background: rgba(90, 122, 58, 0.04);
-    outline: 1px solid rgba(255, 255, 255, 0.45);
-    pointer-events: auto;
-    cursor: move;
-    touch-action: none;     /* el dedo arrastra, no hace scroll/zoom */
   }
   .box-handle {
     position: absolute;
@@ -453,35 +443,6 @@
     color: white;
   }
 
-  /* Padding lock */
-  .padding-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-  }
-  .padding-cell { display: flex; flex-direction: column; gap: 2px; }
-  .padding-cell label {
-    font-size: 9px;
-    color: var(--ink-soft);
-    text-align: center;
-    text-transform: uppercase;
-  }
-  .padding-cell input {
-    text-align: center;
-  }
-
-  .pad-link {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    margin-top: 4px;
-    font-size: 9.5px;
-    color: var(--ink-soft);
-    cursor: pointer;
-    user-select: none;
-  }
-  .pad-link input { width: auto; }
-
   .toggle-inline {
     display: flex;
     align-items: center;
@@ -518,67 +479,6 @@
     z-index: 100;
   }
   .loader.show { opacity: 1; }
-
-  /* Botón de expandir (preview a pantalla completa) */
-  .expand-btn {
-    position: absolute;
-    top: 8px; right: 8px;
-    width: 32px; height: 32px;
-    border: 1px solid var(--line);
-    background: rgba(255,255,255,0.9);
-    color: var(--ink-soft);
-    cursor: pointer;
-    display: none;            /* se muestra solo en móvil vía JS/media */
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    z-index: 10;
-    transition: all 120ms;
-  }
-  .expand-btn:hover { border-color: var(--accent); color: var(--accent); }
-  .expand-btn svg { width: 16px; height: 16px; display: block; }
-
-  /* Overlay fullscreen */
-  .fs-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(20,20,20,0.92);
-    z-index: 1000;
-    display: none;
-    flex-direction: column;
-    padding: 16px;
-  }
-  .fs-overlay.show { display: flex; }
-  .fs-stage {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .fs-stage .canvas-wrap {
-    background: white;
-    box-shadow: 0 4px 32px rgba(0,0,0,0.4);
-  }
-  .fs-bar {
-    flex: 0 0 auto;
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-    align-items: center;
-    padding-top: 14px;
-  }
-  .fs-bar .btn {
-    background: var(--panel);
-  }
-  .fs-meta {
-    flex: 0 0 auto;
-    text-align: center;
-    color: rgba(255,255,255,0.6);
-    font-size: 10px;
-    letter-spacing: 0.05em;
-    padding-bottom: 8px;
-  }
 
   /* Hidden */
   .hidden { display: none !important; }
@@ -656,7 +556,6 @@
       z-index: 5;
     }
     .export-bar { display: none; }   /* exportar vive en su categoría */
-    .expand-btn { display: none; }   /* el canvas ya es full-screen */
 
     /* Barra de navegación inferior fija */
     .mobile-nav {
@@ -766,8 +665,6 @@
     .btn { padding: 12px 16px; font-size: 12px; min-height: 44px; }
     .toggle-inline { font-size: 12px; padding: 6px 0; min-height: 36px; }
     .toggle-inline input { width: 18px; height: 18px; }
-    .pad-link { padding: 8px 0; min-height: 32px; }
-    .pad-link input { width: 18px; height: 18px; }
     .field { grid-template-columns: 100px 1fr; margin-bottom: 10px; }
     .field-stack { margin-bottom: 12px; }
     .field label, .field-stack label, .color-cell label, .padding-cell label {
@@ -797,68 +694,194 @@
     .mobile-nav { display: flex; }
     .sheet-backdrop { display: block; }
   }
+
+  /* ============================================================
+     CAPAS — overlay de interacción (DOM, no toca el canvas: la
+     exportación sale limpia). Un .hit por capa visible, en el mismo
+     orden que las capas, así el navegador resuelve qué capa queda
+     encima al hacer clic. La capa seleccionada muestra borde y asas.
+     ============================================================ */
+  .hit {
+    position: absolute;
+    box-sizing: border-box;
+    pointer-events: auto;
+    cursor: move;
+    touch-action: none;
+    border: 1.5px solid transparent;
+  }
+  .hit:hover { border-color: rgba(90, 122, 58, 0.35); }
+  .hit.locked { pointer-events: none; }
+  .hit.sel {
+    border-color: var(--accent);
+    background: rgba(90, 122, 58, 0.04);
+    outline: 1px solid rgba(255, 255, 255, 0.45);
+  }
+  .hit.sel.locked { border-style: dotted; background: none; }
+  .hit.sel.crop {
+    border-style: dashed;
+    border-color: var(--warn);
+    background: none;
+    cursor: grab;
+    z-index: 4;   /* en reencuadre la imagen recibe el arrastre aunque tenga textos encima */
+  }
+  /* .hit no crea contexto de apilamiento: las asas de la capa seleccionada
+     quedan por encima de las cajas de las demás capas. */
+  .hit .box-handle { z-index: 3; }
+  .hit.sel.crop .box-handle { display: none; }
+  .hit.empty {
+    border: 1.5px dashed #9a9a9a;
+    background: repeating-linear-gradient(45deg, rgba(0,0,0,0.03) 0 8px, rgba(0,0,0,0.07) 8px 16px);
+  }
+  .hit.empty::after {
+    content: 'sin imagen · doble clic para cargar';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px;
+    font-size: 10px;
+    color: var(--ink-soft);
+    letter-spacing: 0.04em;
+  }
+  main.dropping .canvas-wrap { outline: 2px dashed var(--accent); outline-offset: 6px; }
+
+  /* Lista de capas */
+  .layer-add { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .layer-list { border: 1px solid var(--line); background: var(--bg); max-height: 220px; overflow-y: auto; }
+  .layer-list:empty::after {
+    content: 'sin capas';
+    display: block;
+    padding: 10px;
+    font-size: 10.5px;
+    color: var(--ink-soft);
+    text-align: center;
+  }
+  .layer-row {
+    display: grid;
+    grid-template-columns: 24px 24px 18px 1fr;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 6px 3px 4px;
+    border-bottom: 1px solid var(--line-soft);
+    cursor: pointer;
+    user-select: none;
+  }
+  .layer-row:last-child { border-bottom: none; }
+  .layer-row:hover { background: #f3f3f3; }
+  .layer-row.sel { background: var(--accent-soft); }
+  .layer-row.off .layer-name, .layer-row.off .layer-type { opacity: 0.4; }
+  .layer-type { font-size: 10px; color: var(--ink-soft); text-align: center; }
+  .layer-name { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn {
+    width: 24px; height: 24px;
+    border: none; background: none; padding: 0;
+    color: var(--ink-soft);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { color: var(--accent); }
+  .icon-btn svg { width: 14px; height: 14px; display: block; }
+  .icon-btn.dim { opacity: 0.3; }
+  .btn-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
+  .btn-row.three { grid-template-columns: repeat(3, 1fr); }
+  .btn-row.two { grid-template-columns: repeat(2, 1fr); }
+  .btn-row .btn, .layer-add .btn { padding: 5px 4px; font-size: 10.5px; }
+  .btn:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
+  .btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .note { font-size: 9.5px; color: var(--ink-soft); line-height: 1.5; margin: 4px 0 8px; }
+  .note.warn { color: var(--warn); }
+  .note:empty { display: none; }
+  #layerProps { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+
+  /* Secciones que no aplican al tipo de capa seleccionada */
+  .section.na { display: none !important; }
+  .nav-btn.na { opacity: 0.3; pointer-events: none; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1><span class="accent">TXT</span>·IG <span class="meta">// generador tipográfico</span></h1>
+  <h1><span class="accent">TXT</span>·IG <span class="meta">// texto, imagen y capas</span></h1>
   <div class="actions">
-    <button class="btn" id="presetSave" title="Descargar preset JSON">save</button>
+    <button class="btn" id="undoBtn" title="Deshacer (Ctrl+Z)">deshacer</button>
+    <button class="btn" id="redoBtn" title="Rehacer (Ctrl+Shift+Z)">rehacer</button>
+    <button class="btn" id="presetSave" title="Descargar preset JSON (sin imágenes)">save</button>
     <button class="btn" id="presetLoad" title="Cargar preset JSON">load</button>
-    <button class="btn" id="presetReset" title="Restablecer">reset</button>
+    <button class="btn" id="presetReset" title="Restablecer todo">reset</button>
     <input type="file" id="presetFile" accept="application/json" class="hidden">
+    <input type="file" id="imageFile" accept="image/*" multiple class="hidden">
   </div>
 </header>
 
 <aside id="aside">
 
-  <!-- Formato -->
-  <div class="section" data-section-id="formato">
-    <div class="section-title">formato</div>
-    <div class="section-body">
-      <div class="format-grid" id="formatGrid">
-        <!-- generado por JS -->
-      </div>
-    </div>
-  </div>
-
-  <!-- Contenido -->
-  <div class="section" data-section-id="texto">
-    <div class="section-title">texto</div>
-    <div class="section-body">
-      <textarea id="text" placeholder="escribe aquí…">El presente no termina nunca de pasar.</textarea>
-    </div>
-  </div>
-
-  <!-- Color -->
-  <div class="section" data-section-id="color">
+  <!-- Lienzo: formato + color de fondo -->
+  <div class="section" data-section-id="lienzo">
     <div class="section-title">
-      <span>color</span>
-      <button class="section-reset" data-section="color">reset</button>
+      <span>lienzo</span>
+      <button class="section-reset" data-section="canvas">reset</button>
     </div>
     <div class="section-body">
-      <div class="color-row">
-        <div class="color-cell">
-          <label>fondo</label>
-          <input type="color" id="bgColor" value="#ffffff">
-        </div>
-        <div class="color-cell">
-          <label>texto</label>
-          <input type="color" id="textColor" value="#000000">
-        </div>
+      <div class="format-grid" id="formatGrid"><!-- generado por JS --></div>
+      <div class="field" style="margin-top:10px;">
+        <label>color de fondo</label>
+        <input type="color" id="bgColor" value="#ffffff">
       </div>
       <div class="preset-row">
-        <button class="preset-chip bw-1" data-bg="#ffffff" data-fg="#000000">b/n</button>
-        <button class="preset-chip bw-2" data-bg="#000000" data-fg="#ffffff">n/b</button>
+        <button class="preset-chip bw-1" data-bg="#ffffff" data-fg="#000000" title="Fondo blanco, textos negros">b/n</button>
+        <button class="preset-chip bw-2" data-bg="#000000" data-fg="#ffffff" title="Fondo negro, textos blancos">n/b</button>
         <button class="preset-chip" style="background:#1a1a1a;color:#5a7a3a;" data-bg="#1a1a1a" data-fg="#5a7a3a">verde</button>
         <button class="preset-chip" style="background:#f5e9d0;color:#1a1a1a;" data-bg="#f5e9d0" data-fg="#1a1a1a">crema</button>
       </div>
+      <div class="note">los cuatro botones cambian el fondo y el color de todos los textos.</div>
+    </div>
+  </div>
+
+  <!-- Capas -->
+  <div class="section" data-section-id="capas">
+    <div class="section-title"><span>capas</span></div>
+    <div class="section-body">
+      <div class="layer-add">
+        <button class="btn" id="addText">+ texto</button>
+        <button class="btn" id="addImage" title="También puedes arrastrar o pegar imágenes sobre el lienzo">+ imagen</button>
+      </div>
+      <div class="layer-list" id="layerList"></div>
+      <div class="btn-row">
+        <button class="btn" id="layerUp" title="Traer adelante">subir</button>
+        <button class="btn" id="layerDown" title="Enviar atrás">bajar</button>
+        <button class="btn" id="layerDup" title="Duplicar (Ctrl+D)">duplicar</button>
+        <button class="btn" id="layerDel" title="Borrar (Supr)">borrar</button>
+      </div>
+
+      <div id="layerProps">
+        <div class="field">
+          <label>opacidad</label>
+          <div class="range-row">
+            <input type="range" id="opacity" min="0" max="100" value="100" step="1">
+            <span class="range-val" id="opacityVal">100</span>
+          </div>
+        </div>
+        <div class="btn-row three">
+          <button class="btn" id="centerH" title="Centrar la caja en horizontal">centrar ↔</button>
+          <button class="btn" id="centerV" title="Centrar la caja en vertical">centrar ↕</button>
+          <button class="btn" id="fillCanvas" title="La caja ocupa todo el lienzo">llenar lienzo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Texto de la capa -->
+  <div class="section" data-section-id="texto" data-for="text">
+    <div class="section-title">texto</div>
+    <div class="section-body">
+      <textarea id="text" placeholder="escribe aquí…"></textarea>
     </div>
   </div>
 
   <!-- Tipografía -->
-  <div class="section" data-section-id="tipografia">
+  <div class="section" data-section-id="tipografia" data-for="text">
     <div class="section-title">
       <span>tipografía</span>
       <button class="section-reset" data-section="typography">reset</button>
@@ -867,20 +890,12 @@
 
       <div class="field-stack">
         <label>familia</label>
-        <select id="fontFamily">
-          <!-- generado -->
-        </select>
+        <select id="fontFamily"><!-- generado --></select>
       </div>
 
       <div class="field">
         <label>peso</label>
-        <select id="fontWeight">
-          <option value="300">300 light</option>
-          <option value="400" selected>400 regular</option>
-          <option value="500">500 medium</option>
-          <option value="700">700 bold</option>
-          <option value="900">900 black</option>
-        </select>
+        <select id="fontWeight"><!-- generado según la familia --></select>
       </div>
 
       <div class="field">
@@ -890,11 +905,17 @@
           <option value="italic">italic</option>
         </select>
       </div>
+      <div class="note warn" id="fontNote"></div>
+
+      <div class="field">
+        <label>color</label>
+        <input type="color" id="textColor" value="#000000">
+      </div>
 
       <div class="field-stack">
         <label class="toggle-inline">
           <input type="checkbox" id="autoFit" checked>
-          auto-ajustar tamaño al área disponible
+          auto-ajustar tamaño a la caja
         </label>
       </div>
 
@@ -934,8 +955,8 @@
     </div>
   </div>
 
-  <!-- Layout -->
-  <div class="section" data-section-id="layout">
+  <!-- Layout del texto -->
+  <div class="section" data-section-id="layout" data-for="text">
     <div class="section-title">
       <span>layout</span>
       <button class="section-reset" data-section="layout">reset</button>
@@ -946,7 +967,7 @@
         <label>alineación horizontal</label>
         <div class="segmented" id="alignH">
           <button class="seg-btn" data-v="left">izq</button>
-          <button class="seg-btn active" data-v="center">centro</button>
+          <button class="seg-btn" data-v="center">centro</button>
           <button class="seg-btn" data-v="right">der</button>
           <button class="seg-btn" data-v="justify">just</button>
         </div>
@@ -956,7 +977,7 @@
         <label>alineación vertical</label>
         <div class="segmented" id="alignV">
           <button class="seg-btn" data-v="top">arriba</button>
-          <button class="seg-btn active" data-v="middle">centro</button>
+          <button class="seg-btn" data-v="middle">centro</button>
           <button class="seg-btn" data-v="bottom">abajo</button>
         </div>
       </div>
@@ -964,7 +985,7 @@
       <div class="field-stack">
         <label>composición de líneas</label>
         <div class="segmented" id="wrapMode">
-          <button class="seg-btn active" data-v="greedy">normal</button>
+          <button class="seg-btn" data-v="greedy">normal</button>
           <button class="seg-btn" data-v="balance">balanceado</button>
         </div>
       </div>
@@ -976,22 +997,54 @@
         </label>
       </div>
 
-      <div class="field-stack">
-        <label>caja de texto</label>
-        <div style="font-size:9.5px;color:var(--ink-soft);line-height:1.5;margin-bottom:8px;">
-          arrastra la caja sobre el lienzo para moverla; tira de las asas para redimensionar. el texto se ajusta dentro.
-        </div>
-        <button class="btn" id="boxReset" style="width:100%;">restablecer caja</button>
-      </div>
-
+      <div class="note">arrastra la caja sobre el lienzo para moverla; tira de las asas para redimensionar (shift mantiene la proporción). el texto se ajusta dentro.</div>
     </div>
   </div>
 
-  <!-- Categoría "archivo" (acciones de preset + export), dentro del aside -->
+  <!-- Imagen -->
+  <div class="section" data-section-id="imagen" data-for="image">
+    <div class="section-title">
+      <span>imagen</span>
+      <button class="section-reset" data-section="image">reset</button>
+    </div>
+    <div class="section-body">
+      <div class="note" id="imageName"></div>
+      <button class="btn" id="imageReplace" style="width:100%;margin-bottom:10px;">cargar / reemplazar imagen</button>
+
+      <div class="field-stack">
+        <label>encaje en la caja</label>
+        <div class="segmented" id="imageFit">
+          <button class="seg-btn" data-v="cover" title="La imagen llena la caja y se recorta lo que sobra">cubrir</button>
+          <button class="seg-btn" data-v="contain" title="La imagen entra completa en la caja">contener</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>zoom</label>
+        <div class="range-row">
+          <input type="range" id="imageZoom" min="1" max="5" value="1" step="0.01">
+          <span class="range-val" id="imageZoomVal">1.00</span>
+        </div>
+      </div>
+
+      <div class="btn-row two">
+        <button class="btn" id="cropToggle" title="Mover la imagen dentro de su caja (doble clic sobre la imagen)">reencuadrar</button>
+        <button class="btn" id="cropCenter" title="Zoom 1 y encuadre centrado">centrar encuadre</button>
+      </div>
+      <div class="btn-row two">
+        <button class="btn" id="boxToImage" title="La caja toma la proporción de la imagen">caja = imagen</button>
+        <button class="btn" id="boxToCanvas" title="La caja ocupa todo el lienzo">caja = lienzo</button>
+      </div>
+      <div class="note" style="margin-top:8px;">reencuadrar: arrastra para mover la imagen dentro de la caja y usa la rueda para el zoom. esc o doble clic para salir.</div>
+    </div>
+  </div>
+
+  <!-- Categoría "archivo" (solo móvil; en desktop vive en el header y bajo el lienzo) -->
   <div class="section" data-section-id="archivo" id="sectionArchivo">
     <div class="section-title"><span>archivo</span></div>
     <div class="section-body">
       <div class="sheet-file-actions">
+        <button class="btn" id="mUndo">deshacer</button>
         <button class="btn" id="mPresetSave">guardar preset (json)</button>
         <button class="btn" id="mPresetLoad">cargar preset (json)</button>
         <button class="btn primary" id="mExportPng">descargar png</button>
@@ -1012,22 +1065,11 @@
 
 </aside>
 
-<main>
+<main id="main">
   <div class="stage">
     <div class="canvas-wrap" id="canvasWrap">
       <canvas id="canvas"></canvas>
-      <div class="box-overlay" id="boxOverlay">
-        <div class="box-rect" id="boxRect">
-          <div class="box-handle" data-h="nw"></div>
-          <div class="box-handle" data-h="n"></div>
-          <div class="box-handle" data-h="ne"></div>
-          <div class="box-handle" data-h="e"></div>
-          <div class="box-handle" data-h="se"></div>
-          <div class="box-handle" data-h="s"></div>
-          <div class="box-handle" data-h="sw"></div>
-          <div class="box-handle" data-h="w"></div>
-        </div>
-      </div>
+      <div class="box-overlay" id="boxOverlay"></div>
     </div>
   </div>
 
@@ -1047,11 +1089,12 @@
 
 <!-- Barra de navegación inferior (móvil) -->
 <nav class="mobile-nav" id="mobileNav">
-  <button class="nav-btn" data-cat="formato">formato</button>
+  <button class="nav-btn" data-cat="lienzo">lienzo</button>
+  <button class="nav-btn" data-cat="capas">capas</button>
   <button class="nav-btn" data-cat="texto">texto</button>
-  <button class="nav-btn" data-cat="color">color</button>
   <button class="nav-btn" data-cat="tipografia">tipo</button>
   <button class="nav-btn" data-cat="layout">layout</button>
+  <button class="nav-btn" data-cat="imagen">imagen</button>
   <button class="nav-btn" data-cat="archivo">archivo</button>
 </nav>
 
@@ -1063,6 +1106,8 @@
 <script>
 'use strict';
 
+const $ = (id) => document.getElementById(id);
+
 // ============================================================
 // DETECCIÓN MÓVIL (reactiva a resize y orientación)
 // ============================================================
@@ -1072,8 +1117,6 @@ let isMobile = mobileMQ.matches;
 function applyMobileMode() {
   isMobile = mobileMQ.matches;
   document.body.classList.toggle('is-mobile', isMobile);
-  // Al pasar a desktop, cerrar el sheet (las clases solo-móvil son inertes
-  // en desktop, pero cerramos para dejar el estado limpio)
   if (!isMobile) closeSheet();
 }
 
@@ -1086,9 +1129,12 @@ mobileMQ.addEventListener('change', () => {
 
 // ============================================================
 // RENDER CONSOLIDATOR (RAF para drag suave)
+// Cada render agenda además un commit al historial (con debounce),
+// así deshacer/rehacer no necesita llamadas repartidas por el código.
 // ============================================================
 let renderQueued = false;
 function scheduleRender() {
+  scheduleCommit();
   if (renderQueued) return;
   renderQueued = true;
   requestAnimationFrame(() => {
@@ -1109,61 +1155,78 @@ const FORMATS = {
 
 // ============================================================
 // FUENTES (curadas, editoriales)
+// w = pesos que la familia tiene de verdad; i = si tiene itálica.
+// Tabla tomada de los metadatos de Fontsource (espejo de Google Fonts),
+// dic 2026. El selector de peso/itálica se arma con esto, así no se
+// pide a Google un estilo inexistente.
 // ============================================================
 const FONTS = [
-  { name: 'Playfair Display',    cat: 'serif' },
-  { name: 'Cormorant Garamond',  cat: 'serif' },
-  { name: 'EB Garamond',         cat: 'serif' },
-  { name: 'Fraunces',            cat: 'serif' },
-  { name: 'Bodoni Moda',         cat: 'serif' },
-  { name: 'DM Serif Display',    cat: 'serif' },
-  { name: 'DM Serif Text',       cat: 'serif' },
-  { name: 'Spectral',            cat: 'serif' },
-  { name: 'Lora',                cat: 'serif' },
-  { name: 'Libre Baskerville',   cat: 'serif' },
-  { name: 'Crimson Pro',         cat: 'serif' },
-  { name: 'Italiana',            cat: 'serif' },
-  { name: 'Cinzel',              cat: 'serif' },
-  { name: 'Yeseva One',          cat: 'serif' },
-  { name: 'Work Sans',           cat: 'sans' },
-  { name: 'Manrope',             cat: 'sans' },
-  { name: 'DM Sans',             cat: 'sans' },
-  { name: 'Archivo',             cat: 'sans' },
-  { name: 'Space Grotesk',       cat: 'sans' },
-  { name: 'IBM Plex Sans',       cat: 'sans' },
-  { name: 'Syne',                cat: 'sans' },
-  { name: 'Outfit',              cat: 'sans' },
-  { name: 'Plus Jakarta Sans',   cat: 'sans' },
-  { name: 'Bricolage Grotesque', cat: 'sans' },
-  { name: 'Instrument Sans',     cat: 'sans' },
-  { name: 'Sora',                cat: 'sans' },
-  { name: 'Public Sans',         cat: 'sans' },
-  { name: 'Abril Fatface',       cat: 'display' },
-  { name: 'Anton',               cat: 'display' },
-  { name: 'Big Shoulders Display', cat: 'display' },
-  { name: 'Unbounded',           cat: 'display' },
-  { name: 'Major Mono Display',  cat: 'display' },
-  { name: 'Bungee',              cat: 'display' },
-  { name: 'JetBrains Mono',      cat: 'mono' },
-  { name: 'IBM Plex Mono',       cat: 'mono' },
-  { name: 'Space Mono',          cat: 'mono' },
-  { name: 'Fira Code',           cat: 'mono' },
-  { name: 'DM Mono',             cat: 'mono' },
-  { name: 'Roboto Slab',         cat: 'slab' },
-  { name: 'Zilla Slab',          cat: 'slab' },
-  { name: 'Bitter',              cat: 'slab' }
+  { name: 'Playfair Display', cat: 'serif', w: [400, 500, 600, 700, 800, 900], i: true },
+  { name: 'Cormorant Garamond', cat: 'serif', w: [300, 400, 500, 600, 700], i: true },
+  { name: 'EB Garamond', cat: 'serif', w: [400, 500, 600, 700, 800], i: true },
+  { name: 'Fraunces', cat: 'serif', w: [100, 200, 300, 400, 500, 600, 700, 800, 900], i: true },
+  { name: 'Bodoni Moda', cat: 'serif', w: [400, 500, 600, 700, 800, 900], i: true },
+  { name: 'DM Serif Display', cat: 'serif', w: [400], i: true },
+  { name: 'DM Serif Text', cat: 'serif', w: [400], i: true },
+  { name: 'Spectral', cat: 'serif', w: [200, 300, 400, 500, 600, 700, 800], i: true },
+  { name: 'Lora', cat: 'serif', w: [400, 500, 600, 700], i: true },
+  { name: 'Libre Baskerville', cat: 'serif', w: [400, 500, 600, 700], i: true },
+  { name: 'Crimson Pro', cat: 'serif', w: [200, 300, 400, 500, 600, 700, 800, 900], i: true },
+  { name: 'Italiana', cat: 'serif', w: [400], i: false },
+  { name: 'Cinzel', cat: 'serif', w: [400, 500, 600, 700, 800, 900], i: false },
+  { name: 'Yeseva One', cat: 'serif', w: [400], i: false },
+  { name: 'Work Sans', cat: 'sans', w: [100, 200, 300, 400, 500, 600, 700, 800, 900], i: true },
+  { name: 'Manrope', cat: 'sans', w: [200, 300, 400, 500, 600, 700, 800], i: false },
+  { name: 'DM Sans', cat: 'sans', w: [100, 200, 300, 400, 500, 600, 700, 800, 900], i: true },
+  { name: 'Archivo', cat: 'sans', w: [100, 200, 300, 400, 500, 600, 700, 800, 900], i: true },
+  { name: 'Space Grotesk', cat: 'sans', w: [300, 400, 500, 600, 700], i: false },
+  { name: 'IBM Plex Sans', cat: 'sans', w: [100, 200, 300, 400, 500, 600, 700], i: true },
+  { name: 'Syne', cat: 'sans', w: [400, 500, 600, 700, 800], i: false },
+  { name: 'Outfit', cat: 'sans', w: [100, 200, 300, 400, 500, 600, 700, 800, 900], i: false },
+  { name: 'Plus Jakarta Sans', cat: 'sans', w: [200, 300, 400, 500, 600, 700, 800], i: true },
+  { name: 'Bricolage Grotesque', cat: 'sans', w: [200, 300, 400, 500, 600, 700, 800], i: false },
+  { name: 'Instrument Sans', cat: 'sans', w: [400, 500, 600, 700], i: true },
+  { name: 'Sora', cat: 'sans', w: [100, 200, 300, 400, 500, 600, 700, 800], i: false },
+  { name: 'Public Sans', cat: 'sans', w: [100, 200, 300, 400, 500, 600, 700, 800, 900], i: true },
+  { name: 'Abril Fatface', cat: 'display', w: [400], i: false },
+  { name: 'Anton', cat: 'display', w: [400], i: false },
+  { name: 'Big Shoulders Display', cat: 'display', w: [100, 200, 300, 400, 500, 600, 700, 800, 900], i: false },
+  { name: 'Unbounded', cat: 'display', w: [200, 300, 400, 500, 600, 700, 800, 900], i: false },
+  { name: 'Major Mono Display', cat: 'display', w: [400], i: false },
+  { name: 'Bungee', cat: 'display', w: [400], i: false },
+  { name: 'JetBrains Mono', cat: 'mono', w: [100, 200, 300, 400, 500, 600, 700, 800], i: true },
+  { name: 'IBM Plex Mono', cat: 'mono', w: [100, 200, 300, 400, 500, 600, 700], i: true },
+  { name: 'Space Mono', cat: 'mono', w: [400, 700], i: true },
+  { name: 'Fira Code', cat: 'mono', w: [300, 400, 500, 600, 700], i: false },
+  { name: 'DM Mono', cat: 'mono', w: [300, 400, 500], i: true },
+  { name: 'Roboto Slab', cat: 'slab', w: [100, 200, 300, 400, 500, 600, 700, 800, 900], i: false },
+  { name: 'Zilla Slab', cat: 'slab', w: [300, 400, 500, 600, 700], i: true },
+  { name: 'Bitter', cat: 'slab', w: [100, 200, 300, 400, 500, 600, 700, 800, 900], i: true }
 ];
+const FONT_BY_NAME = Object.fromEntries(FONTS.map(f => [f.name, f]));
+const WEIGHT_NAMES = {
+  100: 'thin', 200: 'extralight', 300: 'light', 400: 'regular', 500: 'medium',
+  600: 'semibold', 700: 'bold', 800: 'extrabold', 900: 'black'
+};
 
 // ============================================================
 // ESTADO
+// Documento = lienzo (formato + color de fondo) + lista de capas.
+// layers[0] es la capa de más abajo. Cada capa tiene su caja en
+// coordenadas normalizadas (0–1), así se mantiene proporcional al
+// cambiar de formato.
+// Las imágenes cargadas NO viven en el estado (no se guardan en
+// presets ni en el historial): están en `images`, por id de capa.
 // ============================================================
-const DEFAULTS = {
-  format: 'square',
-  text: 'El presente no termina nunca de pasar.',
-  bgColor: '#ffffff',
-  textColor: '#000000',
+const DEFAULT_BOX = { x: 80/1080, y: 80/1080, w: 920/1080, h: 920/1080 };
+const FULL_BOX = { x: 0, y: 0, w: 1, h: 1 };
+const DEFAULT_TEXT = 'El presente no termina nunca de pasar.';
+
+const TEXT_DEFAULTS = {
+  text: 'Texto',
+  color: '#000000',
   fontFamily: 'EB Garamond',
-  fontWeight: '400',
+  fontWeight: 400,
   fontStyle: 'normal',
   fontSize: 68,
   autoFit: true,
@@ -1173,28 +1236,24 @@ const DEFAULTS = {
   alignH: 'center',
   alignV: 'middle',
   wrapMode: 'greedy',     // greedy | balance
-  avoidWidows: true,
-  // Caja de texto en coordenadas normalizadas (0–1) relativas al lienzo.
-  // Normalizado a propósito: se mantiene proporcional al cambiar de formato.
-  // Default = margen de 80px sobre 1080 (≈ área de contenido completa).
-  box: { x: 80/1080, y: 80/1080, w: 920/1080, h: 920/1080 },
-  jpgQuality: 0.92
+  avoidWidows: true
 };
+const IMAGE_DEFAULTS = { name: '', fit: 'cover', zoom: 1, panX: 0, panY: 0 };
 
-// Caja mínima (5% del lienzo) para no degenerar el rectángulo.
-const MIN_BOX = 0.05;
+const TYPO_KEYS = ['color', 'fontFamily', 'fontWeight', 'fontStyle', 'fontSize', 'autoFit', 'lineHeight', 'letterSpacing', 'textTransform'];
+const LAYOUT_KEYS = ['alignH', 'alignV', 'wrapMode', 'avoidWidows'];
+
+const JPG_QUALITIES = [0.7, 0.85, 0.92, 0.98];
+const MIN_BOX = 0.05;   // caja mínima: 5% del lienzo
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const numOr = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
+const isColor = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const oneOf = (v, list, d) => list.includes(v) ? v : d;
 
-// Clona DEFAULTS con una copia FRESCA de box (objeto mutable: nunca
-// compartir la referencia de DEFAULTS.box o el arrastre lo mutaría).
-function freshDefaults() {
-  return { ...DEFAULTS, box: { ...DEFAULTS.box } };
-}
+let idSeq = 0;
+function newId() { return 'L' + (++idSeq) + '_' + Math.random().toString(36).slice(2, 7); }
 
-// Sanea una caja: tipos válidos, tamaño ≥ MIN_BOX, dentro de [0,1].
-function sanitizeBox(b) {
-  const d = DEFAULTS.box;
+function sanitizeBox(b, d = DEFAULT_BOX) {
   if (!b || typeof b !== 'object') return { ...d };
   let x = numOr(b.x, d.x), y = numOr(b.y, d.y), w = numOr(b.w, d.w), h = numOr(b.h, d.h);
   w = clamp(w, MIN_BOX, 1); x = clamp(x, 0, 1 - w);
@@ -1202,119 +1261,179 @@ function sanitizeBox(b) {
   return { x, y, w, h };
 }
 
-let state = freshDefaults();
-
-// fontSize calculado por auto-fit (NO contamina state.fontSize manual)
-let computedFontSize = null;
-
-const SECTION_KEYS = {
-  color: ['bgColor', 'textColor'],
-  typography: ['fontFamily', 'fontWeight', 'fontStyle', 'fontSize', 'autoFit', 'lineHeight', 'letterSpacing', 'textTransform'],
-  layout: ['alignH', 'alignV', 'wrapMode', 'avoidWidows', 'box']
-};
-
-function resetSection(section) {
-  const keys = SECTION_KEYS[section];
-  if (!keys) return;
-  keys.forEach(k => {
-    const dv = DEFAULTS[k];
-    state[k] = (dv && typeof dv === 'object') ? { ...dv } : dv;
-  });
-  syncUIFromState();
-  scheduleRender();
+// Ajusta peso e itálica a lo que la familia realmente tiene.
+function normalizeFont(layer) {
+  const f = FONT_BY_NAME[layer.fontFamily] || FONT_BY_NAME[TEXT_DEFAULTS.fontFamily];
+  layer.fontFamily = f.name;
+  const want = Number(layer.fontWeight) || 400;
+  layer.fontWeight = f.w.reduce((best, w) => Math.abs(w - want) < Math.abs(best - want) ? w : best, f.w[0]);
+  if (layer.fontStyle !== 'italic' || !f.i) layer.fontStyle = 'normal';
 }
 
-// ============================================================
-// UI: poblar selectores
-// ============================================================
-function buildFormatSelector() {
-  const grid = document.getElementById('formatGrid');
-  const maxW = 50, maxH = 50;
-  Object.entries(FORMATS).forEach(([key, fmt]) => {
-    const ratio = fmt.w / fmt.h;
-    let shapeW, shapeH;
-    if (ratio >= 1) { shapeW = maxW; shapeH = maxW / ratio; }
-    else { shapeH = maxH; shapeW = maxH * ratio; }
-    const btn = document.createElement('button');
-    btn.className = 'format-btn' + (key === state.format ? ' active' : '');
-    btn.dataset.format = key;
-    btn.innerHTML = `
-      <div class="format-shape" style="width:${shapeW}px;height:${shapeH}px;"></div>
-      <span class="format-label">${fmt.label}</span>
-    `;
-    btn.addEventListener('click', () => {
-      state.format = key;
-      document.querySelectorAll('.format-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      scheduleRender();
+function makeTextLayer(over = {}) {
+  const l = {
+    id: newId(), type: 'text', visible: true, locked: false, opacity: 1,
+    box: { ...DEFAULT_BOX }, ...TEXT_DEFAULTS, ...over
+  };
+  l.box = sanitizeBox(l.box);
+  normalizeFont(l);
+  return l;
+}
+
+function makeImageLayer(over = {}) {
+  const l = {
+    id: newId(), type: 'image', visible: true, locked: false, opacity: 1,
+    box: { ...FULL_BOX }, ...IMAGE_DEFAULTS, ...over
+  };
+  l.box = sanitizeBox(l.box, FULL_BOX);
+  return l;
+}
+
+// Valida una capa venida de un preset. Devuelve una capa limpia o null.
+function sanitizeLayer(o) {
+  if (!o || typeof o !== 'object') return null;
+  const common = {
+    visible: o.visible !== false,
+    locked: o.locked === true,
+    opacity: clamp(numOr(o.opacity, 1), 0, 1)
+  };
+  if (o.type === 'image') {
+    return makeImageLayer({
+      ...common,
+      box: sanitizeBox(o.box, FULL_BOX),
+      name: typeof o.name === 'string' ? o.name.slice(0, 200) : '',
+      fit: oneOf(o.fit, ['cover', 'contain'], 'cover'),
+      zoom: clamp(numOr(o.zoom, 1), 1, 5),
+      panX: numOr(o.panX, 0),
+      panY: numOr(o.panY, 0)
     });
-    grid.appendChild(btn);
-  });
-}
-
-function buildFontSelector() {
-  const sel = document.getElementById('fontFamily');
-  const groups = { serif: 'serif', sans: 'sans', display: 'display', mono: 'mono', slab: 'slab' };
-  Object.keys(groups).forEach(cat => {
-    const og = document.createElement('optgroup');
-    og.label = groups[cat];
-    FONTS.filter(f => f.cat === cat).forEach(f => {
-      const opt = document.createElement('option');
-      opt.value = f.name;
-      opt.textContent = f.name;
-      if (f.name === state.fontFamily) opt.selected = true;
-      og.appendChild(opt);
+  }
+  if (o.type === 'text') {
+    const d = TEXT_DEFAULTS;
+    return makeTextLayer({
+      ...common,
+      box: sanitizeBox(o.box),
+      text: typeof o.text === 'string' ? o.text : '',
+      color: isColor(o.color) ? o.color : d.color,
+      fontFamily: typeof o.fontFamily === 'string' ? o.fontFamily : d.fontFamily,
+      fontWeight: Number(o.fontWeight) || d.fontWeight,
+      fontStyle: oneOf(o.fontStyle, ['normal', 'italic'], 'normal'),
+      fontSize: clamp(numOr(o.fontSize, d.fontSize), 6, 1200),
+      autoFit: o.autoFit !== false,
+      lineHeight: clamp(numOr(o.lineHeight, d.lineHeight), 0.5, 4),
+      letterSpacing: clamp(numOr(o.letterSpacing, 0), -50, 200),
+      textTransform: oneOf(o.textTransform, ['none', 'uppercase', 'lowercase'], 'none'),
+      alignH: oneOf(o.alignH, ['left', 'center', 'right', 'justify'], 'center'),
+      alignV: oneOf(o.alignV, ['top', 'middle', 'bottom'], 'middle'),
+      wrapMode: oneOf(o.wrapMode, ['greedy', 'balance'], 'greedy'),
+      avoidWidows: o.avoidWidows !== false
     });
-    sel.appendChild(og);
-  });
+  }
+  return null;
 }
 
-// ============================================================
-// CARGA DE FUENTES (Google Fonts on-demand)
-// ============================================================
-const fontCache = new Set();
-function fontKey(name, weight, style) {
-  return `${name}|${weight}|${style}`;
-}
-async function loadFont(family, weight, style) {
-  const key = fontKey(family, weight, style);
-  if (fontCache.has(key)) return;
-  fontCache.add(key);
-
-  const ital = style === 'italic' ? '1' : '0';
-  const familyParam = family.replace(/ /g, '+');
-  const url = `https://fonts.googleapis.com/css2?family=${familyParam}:ital,wght@${ital},${weight}&display=swap`;
-
-  return new Promise((resolve) => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = url;
-    link.onload = async () => {
-      try {
-        await document.fonts.load(`${style} ${weight} 16px "${family}"`);
-        await document.fonts.ready;
-      } catch (e) {}
-      resolve();
-    };
-    link.onerror = () => resolve();
-    document.head.appendChild(link);
-  });
+function freshState() {
+  return {
+    format: 'square',
+    bgColor: '#ffffff',
+    jpgQuality: 0.92,
+    layers: [makeTextLayer({ text: DEFAULT_TEXT })]
+  };
 }
 
+let state = freshState();
+let selectedId = state.layers[0].id;
+let cropMode = false;                 // reencuadre de la imagen seleccionada
+const images = new Map();             // id de capa → { img, w, h }
+const computedSizes = new Map();      // id de capa → tamaño calculado por auto-fit
+
+const getLayer = (id) => state.layers.find(l => l.id === id) || null;
+const getSel = () => getLayer(selectedId);
+const layerIndex = (id) => state.layers.findIndex(l => l.id === id);
+
 // ============================================================
-// LOADER UI
+// AVISOS (reutiliza el loader como toast)
 // ============================================================
 let loaderTimeout;
 function showLoader(msg = 'cargando fuente…') {
-  const el = document.getElementById('loader');
+  const el = $('loader');
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(loaderTimeout);
 }
-function hideLoader() {
-  loaderTimeout = setTimeout(() => {
-    document.getElementById('loader').classList.remove('show');
-  }, 200);
+function hideLoader(delay = 200) {
+  clearTimeout(loaderTimeout);
+  loaderTimeout = setTimeout(() => $('loader').classList.remove('show'), delay);
+}
+function toast(msg, ms = 2600) { showLoader(msg); hideLoader(ms); }
+
+// ============================================================
+// CARGA DE FUENTES (Google Fonts on-demand)
+// Se cachea la PROMESA por familia|peso|estilo: quien pida una
+// fuente que aún está bajando espera a la misma promesa (antes se
+// marcaba como lista al pedirla y se dibujaba con la de reemplazo).
+// ============================================================
+const fontPromises = new Map();   // key → Promise<boolean>
+const fontSettled = new Set();    // keys ya resueltas (bien o mal)
+const fontFailed = new Set();     // keys que no cargaron
+const FONT_TIMEOUT = 8000;
+
+const fontKey = (l) => `${l.fontFamily}|${l.fontWeight}|${l.fontStyle}`;
+const fontStr = (l, size) => `${l.fontStyle} ${l.fontWeight} ${size}px "${l.fontFamily}", serif`;
+
+function loadFontCss(layer) {
+  const key = fontKey(layer);
+  if (fontPromises.has(key)) return fontPromises.get(key);
+
+  const ital = layer.fontStyle === 'italic' ? '1' : '0';
+  const url = `https://fonts.googleapis.com/css2?family=${layer.fontFamily.replace(/ /g, '+')}:ital,wght@${ital},${layer.fontWeight}&display=swap`;
+  const probe = fontStr(layer, 32);
+
+  const p = new Promise((resolve) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = url;
+    let done = false;
+    const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
+    const timer = setTimeout(() => finish(false), FONT_TIMEOUT);
+    link.onload = async () => {
+      clearTimeout(timer);
+      try { await document.fonts.load(probe); } catch (e) {}
+      if (done) {
+        // llegó después del timeout: se rehabilita y se vuelve a dibujar
+        fontFailed.delete(key);
+        measureCache.clear();
+        scheduleRender();
+      }
+      finish(true);
+    };
+    link.onerror = () => { clearTimeout(timer); link.remove(); finish(false); };
+    document.head.appendChild(link);
+  }).then((ok) => {
+    fontSettled.add(key);
+    if (!ok) fontFailed.add(key);
+    measureCache.clear();
+    return ok;
+  });
+
+  fontPromises.set(key, p);
+  return p;
+}
+
+// Asegura la fuente de una capa y los glifos de SU texto (Google parte
+// las fuentes por rangos unicode; un carácter fuera del latín básico
+// vive en otro archivo que hay que pedir aparte).
+async function ensureFont(layer) {
+  const ok = await loadFontCss(layer);
+  if (!ok) return;
+  const txt = transformText(layer.text, layer.textTransform);
+  const fs = fontStr(layer, 32);
+  try {
+    if (txt && !document.fonts.check(fs, txt)) {
+      await document.fonts.load(fs, txt);
+      measureCache.clear();
+    }
+  } catch (e) {}
 }
 
 // ============================================================
@@ -1326,11 +1445,27 @@ function transformText(s, t) {
   return s;
 }
 
-// Ancho de un string con tracking entre caracteres
-function measureRun(ctx, str, letterSpacing) {
-  const m = ctx.measureText(str);
-  const tracking = letterSpacing * Math.max(0, str.length - 1);
-  return m.width + tracking;
+// Ancho de un string. Con tracking se mide carácter por carácter, igual
+// que se dibuja, para que medida y dibujo coincidan. Array.from parte
+// por punto de código (no rompe emojis ni caracteres fuera del BMP).
+// Cache por fuente+tracking+string: el auto-fit y el balanceo repiten
+// las mismas mediciones muchas veces.
+const measureCache = new Map();
+function measureRun(ctx, str, ls) {
+  const key = ctx.font + '\u0001' + ls + '\u0001' + str;
+  const hit = measureCache.get(key);
+  if (hit !== undefined) return hit;
+  let w;
+  if (!ls) {
+    w = ctx.measureText(str).width;
+  } else {
+    const chars = Array.from(str);
+    w = ls * Math.max(0, chars.length - 1);
+    for (const ch of chars) w += ctx.measureText(ch).width;
+  }
+  if (measureCache.size > 40000) measureCache.clear();
+  measureCache.set(key, w);
+  return w;
 }
 
 // ------------------------------------------------------------
@@ -1338,21 +1473,16 @@ function measureRun(ctx, str, letterSpacing) {
 // Respeta saltos manuales (\n) como límites de párrafo.
 // Devuelve [{ words:[], hard:bool }]  (hard = última línea de su párrafo)
 // ------------------------------------------------------------
-function wrapGreedy(ctx, text, maxWidth, letterSpacing) {
-  const paragraphs = text.split('\n');
+function wrapGreedy(ctx, text, maxWidth, ls) {
   const lines = [];
-  paragraphs.forEach((p, pi) => {
-    if (p.trim() === '') {
-      lines.push({ words: [], hard: true });
-      return;
-    }
+  const spaceW = measureRun(ctx, ' ', 0) + 2 * ls;   // el tracking va a ambos lados del espacio
+  text.split('\n').forEach((p) => {
+    if (p.trim() === '') { lines.push({ words: [], hard: true }); return; }
     const words = p.split(/\s+/).filter(w => w.length > 0);
     let current = [];
     let currentWidth = 0;
-    const spaceW = ctx.measureText(' ').width + letterSpacing;
-
     words.forEach((word) => {
-      const wWidth = measureRun(ctx, word, letterSpacing);
+      const wWidth = measureRun(ctx, word, ls);
       const tentative = current.length === 0 ? wWidth : currentWidth + spaceW + wWidth;
       if (tentative > maxWidth && current.length > 0) {
         lines.push({ words: current, hard: false });
@@ -1363,379 +1493,382 @@ function wrapGreedy(ctx, text, maxWidth, letterSpacing) {
         currentWidth = tentative;
       }
     });
-    if (current.length > 0) {
-      lines.push({ words: current, hard: true });
-    }
+    if (current.length > 0) lines.push({ words: current, hard: true });
   });
   return lines;
 }
 
-// Nº de líneas que produce un ancho dado (solo para balanceo, por párrafo)
-function countLinesForWidth(ctx, words, maxWidth, letterSpacing) {
+function countLinesForWidth(ctx, words, maxWidth, ls) {
   let count = 1;
   let currentWidth = 0;
-  const spaceW = ctx.measureText(' ').width + letterSpacing;
+  const spaceW = measureRun(ctx, ' ', 0) + 2 * ls;   // el tracking va a ambos lados del espacio
   for (const word of words) {
-    const wWidth = measureRun(ctx, word, letterSpacing);
+    const wWidth = measureRun(ctx, word, ls);
     const tentative = currentWidth === 0 ? wWidth : currentWidth + spaceW + wWidth;
-    if (tentative > maxWidth && currentWidth > 0) {
-      count++;
-      currentWidth = wWidth;
-    } else {
-      currentWidth = tentative;
-    }
+    if (tentative > maxWidth && currentWidth > 0) { count++; currentWidth = wWidth; }
+    else currentWidth = tentative;
   }
   return count;
 }
 
 // ------------------------------------------------------------
-// WRAP BALANCEADO: por cada párrafo, busca el ancho efectivo
-// más angosto que mantenga el MISMO número de líneas que el
-// greedy. Eso reparte las palabras de forma pareja (igual que
-// CSS text-wrap: balance, hecho a mano sobre canvas).
-// No cambia el número de líneas → compatible con auto-fit.
+// WRAP BALANCEADO: por párrafo, busca el ancho más angosto que
+// mantenga el MISMO número de líneas que el greedy (como CSS
+// text-wrap: balance, hecho a mano sobre canvas).
 // ------------------------------------------------------------
-function wrapBalanced(ctx, text, maxWidth, letterSpacing) {
-  const paragraphs = text.split('\n');
+function wrapBalanced(ctx, text, maxWidth, ls) {
   const out = [];
-  paragraphs.forEach((p) => {
-    if (p.trim() === '') {
-      out.push({ words: [], hard: true });
-      return;
-    }
+  text.split('\n').forEach((p) => {
+    if (p.trim() === '') { out.push({ words: [], hard: true }); return; }
     const words = p.split(/\s+/).filter(w => w.length > 0);
-    const targetLines = countLinesForWidth(ctx, words, maxWidth, letterSpacing);
-
-    if (targetLines <= 1) {
-      out.push({ words, hard: true });
-      return;
-    }
-
-    // Búsqueda binaria del ancho mínimo que aún da targetLines
+    const targetLines = countLinesForWidth(ctx, words, maxWidth, ls);
+    if (targetLines <= 1) { out.push({ words, hard: true }); return; }
     let lo = 1, hi = maxWidth, best = maxWidth;
     for (let iter = 0; iter < 24; iter++) {
       const mid = (lo + hi) / 2;
-      if (countLinesForWidth(ctx, words, mid, letterSpacing) <= targetLines) {
-        best = mid; hi = mid;
-      } else {
-        lo = mid;
-      }
+      if (countLinesForWidth(ctx, words, mid, ls) <= targetLines) { best = mid; hi = mid; }
+      else lo = mid;
       if (hi - lo < 0.5) break;
     }
-    // Reconstruir líneas con el ancho balanceado
-    const lines = wrapGreedy(ctx, p, best, letterSpacing);
-    lines.forEach(l => out.push(l));
+    wrapGreedy(ctx, p, best, ls).forEach(l => out.push(l));
   });
   return out;
 }
 
 // ------------------------------------------------------------
 // EVITAR HUÉRFANAS: si la última línea de un párrafo es una sola
-// palabra y la anterior tiene ≥2, baja una palabra para que la
-// última quede con dos. Trabaja sobre el array ya partido.
-// Reagrupa por párrafo usando el flag `hard`.
+// palabra y la anterior tiene ≥2, baja una palabra. Solo lo hace si
+// las dos palabras CABEN juntas en el ancho de la caja (antes no se
+// medía y la última línea podía desbordar).
 // ------------------------------------------------------------
-function fixWidows(lines) {
-  // Agrupar líneas en párrafos
-  const paragraphs = [];
-  let cur = [];
-  lines.forEach(l => {
-    cur.push(l);
-    if (l.hard) { paragraphs.push(cur); cur = []; }
-  });
-  if (cur.length) paragraphs.push(cur);
-
-  const result = [];
-  paragraphs.forEach(par => {
-    if (par.length >= 2) {
-      const last = par[par.length - 1];
-      const prev = par[par.length - 2];
+function fixWidows(ctx, lines, maxWidth, ls) {
+  let start = 0;
+  lines.forEach((l, i) => {
+    if (!l.hard) return;
+    const count = i - start + 1;
+    if (count >= 2) {
+      const last = lines[i], prev = lines[i - 1];
       if (last.words.length === 1 && prev.words.length >= 2) {
-        // mover la última palabra de prev al inicio de last
-        const moved = prev.words.pop();
-        last.words.unshift(moved);
+        const candidate = prev.words[prev.words.length - 1] + ' ' + last.words[0];
+        if (measureRun(ctx, candidate, ls) <= maxWidth) {
+          last.words.unshift(prev.words.pop());
+        }
       }
     }
-    par.forEach(l => result.push(l));
+    start = i + 1;
   });
-  return result;
+  return lines;
 }
 
-// Punto de entrada del layout de líneas
-function layoutLines(ctx, text, maxWidth, letterSpacing) {
-  let lines = state.wrapMode === 'balance'
-    ? wrapBalanced(ctx, text, maxWidth, letterSpacing)
-    : wrapGreedy(ctx, text, maxWidth, letterSpacing);
-  if (state.avoidWidows && state.alignH !== 'justify') {
-    lines = fixWidows(lines);
-  }
+function layoutLines(ctx, layer, text, maxWidth) {
+  const ls = layer.letterSpacing;
+  let lines = layer.wrapMode === 'balance'
+    ? wrapBalanced(ctx, text, maxWidth, ls)
+    : wrapGreedy(ctx, text, maxWidth, ls);
+  if (layer.avoidWidows && layer.alignH !== 'justify') lines = fixWidows(ctx, lines, maxWidth, ls);
   return lines;
 }
 
 // ============================================================
 // DIBUJO de líneas
 // ============================================================
-function drawLineTracked(ctx, str, x, y, letterSpacing) {
-  if (letterSpacing === 0) {
-    ctx.fillText(str, x, y);
-    return;
-  }
+function drawLineTracked(ctx, str, x, y, ls) {
+  if (!ls) { ctx.fillText(str, x, y); return; }
   let cx = x;
-  for (let i = 0; i < str.length; i++) {
-    const ch = str[i];
+  for (const ch of Array.from(str)) {
     ctx.fillText(ch, cx, y);
-    cx += ctx.measureText(ch).width + letterSpacing;
+    cx += ctx.measureText(ch).width + ls;
   }
 }
 
-function drawJustifiedLine(ctx, words, x, y, maxWidth, letterSpacing) {
+function drawJustifiedLine(ctx, words, x, y, maxWidth, ls) {
   if (words.length === 0) return;
-  if (words.length === 1) {
-    drawLineTracked(ctx, words[0], x, y, letterSpacing);
-    return;
-  }
-  let totalWordsWidth = 0;
-  words.forEach(w => { totalWordsWidth += measureRun(ctx, w, letterSpacing); });
-  const totalSpace = maxWidth - totalWordsWidth;
-  const gap = totalSpace / (words.length - 1);
-
+  if (words.length === 1) { drawLineTracked(ctx, words[0], x, y, ls); return; }
+  let total = 0;
+  words.forEach(w => { total += measureRun(ctx, w, ls); });
+  const gap = (maxWidth - total) / (words.length - 1);
   let cx = x;
   words.forEach((w) => {
-    drawLineTracked(ctx, w, cx, y, letterSpacing);
-    cx += measureRun(ctx, w, letterSpacing) + gap;
+    drawLineTracked(ctx, w, cx, y, ls);
+    cx += measureRun(ctx, w, ls) + gap;
   });
 }
 
-// ============================================================
-// MÉTRICAS VERTICALES REALES
-// Calcula ascent de la 1ª línea y descent de la última usando
-// actualBoundingBox*, con fallback a aproximación si el navegador
-// no los reporta. Devuelve { firstAscent, lastDescent }.
-// ============================================================
+// Ascent de la 1ª línea y descent de la última (métricas reales, con
+// fallback si el navegador no las reporta).
 function blockVerticalMetrics(ctx, lines, fontSize) {
-  const fallbackAscent = fontSize * 0.82;
-  const fallbackDescent = fontSize * 0.20;
-
-  function lineStr(l) { return l.words.join(' '); }
-
-  let firstAscent = fallbackAscent;
-  let lastDescent = fallbackDescent;
-
-  const firstNonEmpty = lines.find(l => l.words.length > 0);
-  const lastNonEmpty = [...lines].reverse().find(l => l.words.length > 0);
-
-  if (firstNonEmpty) {
-    const m = ctx.measureText(lineStr(firstNonEmpty));
-    if (typeof m.actualBoundingBoxAscent === 'number' && m.actualBoundingBoxAscent > 0) {
-      firstAscent = m.actualBoundingBoxAscent;
-    }
+  let firstAscent = fontSize * 0.82;
+  let lastDescent = fontSize * 0.20;
+  const first = lines.find(l => l.words.length > 0);
+  let last = null;
+  for (let i = lines.length - 1; i >= 0; i--) { if (lines[i].words.length > 0) { last = lines[i]; break; } }
+  if (first) {
+    const m = ctx.measureText(first.words.join(' '));
+    if (typeof m.actualBoundingBoxAscent === 'number' && m.actualBoundingBoxAscent > 0) firstAscent = m.actualBoundingBoxAscent;
   }
-  if (lastNonEmpty) {
-    const m = ctx.measureText(lineStr(lastNonEmpty));
-    if (typeof m.actualBoundingBoxDescent === 'number' && m.actualBoundingBoxDescent >= 0) {
-      lastDescent = m.actualBoundingBoxDescent;
-    }
+  if (last) {
+    const m = ctx.measureText(last.words.join(' '));
+    if (typeof m.actualBoundingBoxDescent === 'number' && m.actualBoundingBoxDescent >= 0) lastDescent = m.actualBoundingBoxDescent;
   }
-  return { firstAscent, lastDescent, fallbackAscent };
+  return { firstAscent, lastDescent };
 }
 
 // ============================================================
-// AUTO-FIT: búsqueda binaria del tamaño máximo que cabe
+// AUTO-FIT: búsqueda binaria del tamaño máximo que cabe en la caja.
+// Mide con el MISMO layout que se dibuja (balanceo y huérfanas
+// incluidos), así lo que cabe al medir cabe al dibujar.
 // ============================================================
-function calculateAutoFitSize(measureCtx) {
-  const fmt = FORMATS[state.format];
-  const colW = Math.max(1, state.box.w * fmt.w);
-  const contentH = Math.max(1, state.box.h * fmt.h);
-  const txt = transformText(state.text, state.textTransform);
-
-  if (!txt.trim() || colW <= 0 || contentH <= 0) return 12;
-
+function calculateAutoFitSize(ctx, layer, colW, contentH) {
+  const txt = transformText(layer.text, layer.textTransform);
+  if (!txt.trim()) return 12;
+  const ls = layer.letterSpacing;
   const allWords = txt.split(/\s+/).filter(w => w.length > 0);
 
   function fits(size) {
-    measureCtx.font = `${state.fontStyle} ${state.fontWeight} ${size}px "${state.fontFamily}", serif`;
+    ctx.font = fontStr(layer, size);
     for (const w of allWords) {
-      if (measureRun(measureCtx, w, state.letterSpacing) > colW) return false;
+      if (measureRun(ctx, w, ls) > colW) return false;
     }
-    // auto-fit mide con greedy (cota superior de nº de líneas);
-    // balanceo y huérfanas no aumentan el nº de líneas, salvo el caso
-    // raro de huérfana que crea línea nueva, cubierto por el margen.
-    const lines = wrapGreedy(measureCtx, txt, colW, state.letterSpacing);
+    const lines = layoutLines(ctx, layer, txt, colW);
     if (lines.length === 0) return true;
-    const lineHeightPx = size * state.lineHeight;
-    const { firstAscent, lastDescent } = blockVerticalMetrics(measureCtx, lines, size);
-    // alto óptico = ascent 1ª + interlineados intermedios + descent última
-    const totalH = firstAscent + (lines.length - 1) * lineHeightPx + lastDescent;
+    const { firstAscent, lastDescent } = blockVerticalMetrics(ctx, lines, size);
+    const totalH = firstAscent + (lines.length - 1) * size * layer.lineHeight + lastDescent;
     return totalH <= contentH;
   }
 
-  let lo = 6;
-  let hi = 600;
+  let lo = 6, hi = 1200;
   if (!fits(lo)) return lo;
   if (fits(hi)) return hi;
-
-  for (let iter = 0; iter < 22; iter++) {
+  for (let iter = 0; iter < 24; iter++) {
     const mid = (lo + hi) / 2;
-    if (fits(mid)) lo = mid;
-    else hi = mid;
+    if (fits(mid)) lo = mid; else hi = mid;
     if (hi - lo < 0.5) break;
   }
   return Math.floor(lo);
 }
 
 // ============================================================
+// DIBUJO DE CAPAS
+// ============================================================
+function drawTextLayer(ctx, layer, fmt) {
+  const boxX = layer.box.x * fmt.w, boxY = layer.box.y * fmt.h;
+  const colW = Math.max(1, layer.box.w * fmt.w), boxH = Math.max(1, layer.box.h * fmt.h);
+  const ls = layer.letterSpacing;
+  const txt = transformText(layer.text, layer.textTransform);
+
+  let fontSize;
+  if (layer.autoFit) {
+    fontSize = calculateAutoFitSize(ctx, layer, colW, boxH);
+    computedSizes.set(layer.id, fontSize);
+  } else {
+    fontSize = layer.fontSize;
+    computedSizes.delete(layer.id);
+  }
+  if (!txt.trim()) return;
+
+  const lineHeightPx = fontSize * layer.lineHeight;
+  ctx.font = fontStr(layer, fontSize);
+  ctx.fillStyle = layer.color;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+
+  const lines = layoutLines(ctx, layer, txt, colW);
+  const { firstAscent, lastDescent } = blockVerticalMetrics(ctx, lines, fontSize);
+  const blockH = firstAscent + Math.max(0, lines.length - 1) * lineHeightPx + lastDescent;
+
+  let topY;   // Y de la primera baseline
+  if (layer.alignV === 'top') topY = boxY + firstAscent;
+  else if (layer.alignV === 'bottom') topY = boxY + boxH - blockH + firstAscent;
+  else topY = boxY + (boxH - blockH) / 2 + firstAscent;
+
+  lines.forEach((line, idx) => {
+    if (line.words.length === 0) return;
+    const str = line.words.join(' ');
+    const baseY = topY + idx * lineHeightPx;
+    if (layer.alignH === 'justify') {
+      if (line.hard || idx === lines.length - 1 || line.words.length === 1) drawLineTracked(ctx, str, boxX, baseY, ls);
+      else drawJustifiedLine(ctx, line.words, boxX, baseY, colW, ls);
+      return;
+    }
+    const lineWidth = measureRun(ctx, str, ls);
+    let x = boxX;
+    if (layer.alignH === 'right') x = boxX + colW - lineWidth;
+    else if (layer.alignH === 'center') x = boxX + (colW - lineWidth) / 2;
+    drawLineTracked(ctx, str, x, baseY, ls);
+  });
+}
+
+// Geometría de una imagen dentro de su caja. El encuadre (pan) se guarda
+// como fracción del tamaño de la caja y se limita para que la imagen no
+// se separe de los bordes (cubrir) ni se salga de la caja (contener).
+function imageGeom(layer, im, fmt) {
+  const bx = layer.box.x * fmt.w, by = layer.box.y * fmt.h;
+  const bw = Math.max(1, layer.box.w * fmt.w), bh = Math.max(1, layer.box.h * fmt.h);
+  const base = layer.fit === 'contain' ? Math.min(bw / im.w, bh / im.h) : Math.max(bw / im.w, bh / im.h);
+  const s = base * layer.zoom;
+  const dw = im.w * s, dh = im.h * s;
+  const limX = Math.abs(dw - bw) / 2 / bw, limY = Math.abs(dh - bh) / 2 / bh;
+  const px = clamp(layer.panX, -limX, limX), py = clamp(layer.panY, -limY, limY);
+  return { bx, by, bw, bh, dw, dh, limX, limY, dx: bx + bw / 2 + px * bw - dw / 2, dy: by + bh / 2 + py * bh - dh / 2 };
+}
+
+function drawImageLayer(ctx, layer, fmt) {
+  const im = images.get(layer.id);
+  if (!im) return;   // capa sin imagen (p. ej. venida de un preset)
+  const g = imageGeom(layer, im, fmt);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(g.bx, g.by, g.bw, g.bh);
+  ctx.clip();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(im.img, g.dx, g.dy, g.dw, g.dh);
+  ctx.restore();
+}
+
+// ============================================================
 // RENDER PRINCIPAL
 // ============================================================
-const canvas = document.getElementById('canvas');
+const canvas = $('canvas');
 const ctx = canvas.getContext('2d');
-
 let renderToken = 0;
 
 async function render() {
   const myToken = ++renderToken;
-  const fmt = FORMATS[state.format];
 
-  showLoader('cargando fuente…');
-  await loadFont(state.fontFamily, state.fontWeight, state.fontStyle);
-  hideLoader();
-
+  // Fuentes: el aviso solo aparece si de verdad hay algo bajando.
+  const texts = state.layers.filter(l => l.type === 'text' && l.visible);
+  const pending = texts.some(l => !fontSettled.has(fontKey(l)));
+  if (pending) showLoader('cargando fuente…');
+  await Promise.all(texts.map(ensureFont));
+  if (pending) hideLoader();
   if (myToken !== renderToken) return;
 
-  canvas.width = fmt.w;
-  canvas.height = fmt.h;
-  document.getElementById('canvasWrap').style.aspectRatio = `${fmt.w} / ${fmt.h}`;
-  document.getElementById('stageMeta').textContent =
-    `${fmt.w} × ${fmt.h} px  ·  ${fmt.ratio}  ·  caja ${Math.round(state.box.w * fmt.w)}×${Math.round(state.box.h * fmt.h)}`;
+  const fmt = FORMATS[state.format];
+  if (canvas.width !== fmt.w) canvas.width = fmt.w;
+  if (canvas.height !== fmt.h) canvas.height = fmt.h;
+  $('canvasWrap').style.aspectRatio = `${fmt.w} / ${fmt.h}`;
   fitCanvasToStage(fmt);
 
-  // Fondo
+  ctx.globalAlpha = 1;
   ctx.fillStyle = state.bgColor;
   ctx.fillRect(0, 0, fmt.w, fmt.h);
 
-  // Tamaño de fuente: auto-fit calcula en computedFontSize (no pisa el manual)
-  let fontSize;
-  if (state.autoFit) {
-    computedFontSize = calculateAutoFitSize(ctx);
-    fontSize = computedFontSize;
-    const fsEl = document.getElementById('fontSize');
-    const fsVal = document.getElementById('fontSizeVal');
-    if (fsEl && fsVal) {
-      const min = parseInt(fsEl.min);
-      const max = parseInt(fsEl.max);
-      fsEl.value = Math.min(max, Math.max(min, fontSize));
-      fsVal.textContent = fontSize + ' auto';
-      fsVal.classList.add('computed');
-    }
-  } else {
-    computedFontSize = null;
-    fontSize = state.fontSize;
-    document.getElementById('fontSizeVal').textContent = state.fontSize;
-    document.getElementById('fontSizeVal').classList.remove('computed');
+  for (const layer of state.layers) {
+    if (!layer.visible) continue;
+    ctx.globalAlpha = layer.opacity;
+    if (layer.type === 'image') drawImageLayer(ctx, layer, fmt);
+    else drawTextLayer(ctx, layer, fmt);
   }
+  ctx.globalAlpha = 1;
 
-  const lineHeightPx = fontSize * state.lineHeight;
-  const fontStr = `${state.fontStyle} ${state.fontWeight} ${fontSize}px "${state.fontFamily}", serif`;
-
-  ctx.font = fontStr;
-  ctx.fillStyle = state.textColor;
-  ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left';
-
-  const boxX = state.box.x * fmt.w;
-  const boxY = state.box.y * fmt.h;
-  const colW = state.box.w * fmt.w;
-  const boxH = state.box.h * fmt.h;
-  const colX = boxX;
-
-  const txt = transformText(state.text, state.textTransform);
-  const lines = layoutLines(ctx, txt, colW, state.letterSpacing);
-
-  // Alto óptico real del bloque
-  const { firstAscent, lastDescent } = blockVerticalMetrics(ctx, lines, fontSize);
-  const blockH = firstAscent + Math.max(0, lines.length - 1) * lineHeightPx + lastDescent;
-
-  // topY = posición Y de la PRIMERA baseline, alineada dentro de la caja
-  let topY;
-  if (state.alignV === 'top') {
-    topY = boxY + firstAscent;
-  } else if (state.alignV === 'bottom') {
-    topY = boxY + boxH - blockH + firstAscent;
-  } else { // middle: centra el bloque óptico dentro de la caja
-    topY = boxY + (boxH - blockH) / 2 + firstAscent;
-  }
-
-  lines.forEach((line, idx) => {
-    if (line.words.length === 0) return;
-    const lineStr = line.words.join(' ');
-    const baseY = topY + idx * lineHeightPx;
-    const lineWidth = measureRun(ctx, lineStr, state.letterSpacing);
-
-    let lineX;
-    if (state.alignH === 'left') {
-      lineX = colX;
-    } else if (state.alignH === 'right') {
-      lineX = colX + colW - lineWidth;
-    } else if (state.alignH === 'center') {
-      lineX = colX + (colW - lineWidth) / 2;
-    } else if (state.alignH === 'justify') {
-      const isLastInParagraph = line.hard || idx === lines.length - 1;
-      if (isLastInParagraph || line.words.length === 1) {
-        drawLineTracked(ctx, lineStr, colX, baseY, state.letterSpacing);
-        return;
-      }
-      drawJustifiedLine(ctx, line.words, colX, baseY, colW, state.letterSpacing);
-      return;
-    }
-    drawLineTracked(ctx, lineStr, lineX, baseY, state.letterSpacing);
-  });
-
-  // Mantener el rect del overlay alineado con state.box (formato, presets…)
-  syncBoxOverlay();
+  updateComputedUI();
+  syncOverlay();
+  updateMeta();
 }
 
-// Reescala el canvas-wrap visualmente para caber en su contenedor actual
-// (el .stage normal, o el .fs-stage del overlay fullscreen).
-// Guarda contra dimensiones ≤0 (layout no resuelto): reintenta.
+// Lo que depende del resultado del render: tamaño auto y aviso de fuente.
+function updateComputedUI() {
+  const l = getSel();
+  if (!l || l.type !== 'text') return;
+  const fsEl = $('fontSize'), fsVal = $('fontSizeVal');
+  if (l.autoFit && computedSizes.has(l.id)) {
+    const size = computedSizes.get(l.id);
+    fsEl.value = clamp(size, +fsEl.min, +fsEl.max);
+    fsVal.textContent = size + ' auto';
+    fsVal.classList.add('computed');
+  } else {
+    fsVal.textContent = l.fontSize;
+    fsVal.classList.remove('computed');
+  }
+  $('fontNote').textContent = fontFailed.has(fontKey(l))
+    ? 'no se pudo cargar esta fuente (¿sin conexión?); se dibuja con una serif de reemplazo.'
+    : '';
+}
+
+function updateMeta() {
+  const fmt = FORMATS[state.format];
+  const l = getSel();
+  let s = `${fmt.w} × ${fmt.h} px  ·  ${fmt.ratio}`;
+  if (l) s += `  ·  caja ${Math.round(l.box.w * fmt.w)}×${Math.round(l.box.h * fmt.h)}`;
+  if (cropMode) s += '  ·  reencuadre: arrastra y usa la rueda · esc para salir';
+  $('stageMeta').textContent = s;
+}
+
+// Reescala el canvas-wrap para caber en su contenedor.
 function fitCanvasToStage(fmt) {
-  const wrap = document.getElementById('canvasWrap');
-  const container = wrap.parentElement; // .stage o .fs-stage
+  const wrap = $('canvasWrap');
+  const container = wrap.parentElement;
   if (!container) return;
   const padding = 24;
   const availW = container.clientWidth - padding * 2;
   const availH = container.clientHeight - padding * 2;
-
   if (availW <= 0 || availH <= 0) {
     requestAnimationFrame(() => fitCanvasToStage(fmt));
     return;
   }
-
   const ratio = fmt.w / fmt.h;
   let dispW, dispH;
-  if (availW / ratio <= availH) {
-    dispW = availW; dispH = availW / ratio;
-  } else {
-    dispH = availH; dispW = availH * ratio;
-  }
+  if (availW / ratio <= availH) { dispW = availW; dispH = availW / ratio; }
+  else { dispH = availH; dispW = availH * ratio; }
   wrap.style.width = dispW + 'px';
   wrap.style.height = dispH + 'px';
 }
 
 // ============================================================
-// EXPORT  (toBlob + objectURL: robusto en iOS Safari)
+// HISTORIAL (deshacer / rehacer)
+// Guarda el estado serializado. Las imágenes no entran: siguen en
+// `images` por id, así deshacer un borrado recupera la capa con su foto.
+// ============================================================
+const HISTORY_MAX = 120;
+let hist = [];
+let hIndex = -1;
+let commitTimer = null;
+
+function scheduleCommit() {
+  clearTimeout(commitTimer);
+  commitTimer = setTimeout(commitNow, 350);
+}
+function commitNow() {
+  clearTimeout(commitTimer);
+  commitTimer = null;
+  const snap = JSON.stringify(state);
+  if (hIndex >= 0 && hist[hIndex].snap === snap) { hist[hIndex].sel = selectedId; return; }
+  hist.length = hIndex + 1;
+  hist.push({ snap, sel: selectedId });
+  if (hist.length > HISTORY_MAX) hist.shift();
+  hIndex = hist.length - 1;
+  updateHistoryUI();
+}
+function restoreHistory(i) {
+  const h = hist[i];
+  if (!h) return;
+  hIndex = i;
+  state = JSON.parse(h.snap);
+  selectedId = getLayer(h.sel) ? h.sel : null;
+  cropMode = false;
+  syncUIFromState();
+  updateHistoryUI();
+  scheduleRender();
+}
+function undo() { commitNow(); if (hIndex > 0) restoreHistory(hIndex - 1); }
+function redo() { commitNow(); if (hIndex < hist.length - 1) restoreHistory(hIndex + 1); }
+function updateHistoryUI() {
+  $('undoBtn').disabled = hIndex <= 0;
+  $('redoBtn').disabled = hIndex >= hist.length - 1;
+  $('mUndo').disabled = hIndex <= 0;
+}
+
+// ============================================================
+// EXPORT  (toBlob + objectURL)
 // ============================================================
 function exportImage(format) {
   const filename = `txt-ig_${state.format}_${Date.now()}`;
   const type = format === 'jpg' ? 'image/jpeg' : 'image/png';
   const quality = format === 'jpg' ? state.jpgQuality : undefined;
   const ext = format === 'jpg' ? '.jpg' : '.png';
-
   canvas.toBlob((blob) => {
-    if (!blob) {
-      // Fallback a dataURL si toBlob falla
-      const dataUrl = canvas.toDataURL(type, quality);
-      downloadUrl(dataUrl, filename + ext);
-      return;
-    }
+    if (!blob) { downloadUrl(canvas.toDataURL(type, quality), filename + ext); return; }
     const url = URL.createObjectURL(blob);
     downloadUrl(url, filename + ext);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -1752,21 +1885,19 @@ function downloadUrl(url, filename) {
 }
 
 // ============================================================
-// PRESET JSON
+// PRESET JSON  (v2: lienzo + capas; las imágenes NO se guardan,
+// sus capas vuelven vacías con su caja, opacidad y encaje)
 // ============================================================
 function savePreset() {
-  const json = JSON.stringify(state, null, 2);
-  const blob = new Blob([json], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
+  const json = JSON.stringify({ app: 'txt-ig', version: 2, ...state }, null, 2);
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   downloadUrl(url, `txt-ig_preset_${Date.now()}.json`);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  if (state.layers.some(l => l.type === 'image')) toast('preset guardado · las imágenes no se incluyen');
 }
-function loadPreset() {
-  document.getElementById('presetFile').click();
-}
-// Reconstruye una caja normalizada desde los campos legacy de un preset
-// viejo (padding absoluto + ancho col% + offsetY). Best-effort: el padding
-// viejo era px absolutos; aquí se normaliza contra el formato del preset.
+function loadPreset() { $('presetFile').click(); }
+
+// Preset v1 con padding absoluto + ancho col% + offsetY (anterior a la caja).
 function migrateLegacyBox(obj) {
   const fmt = FORMATS[obj.format] || FORMATS.square;
   const padT = numOr(obj.padTop, 80), padR = numOr(obj.padRight, 80);
@@ -1776,228 +1907,407 @@ function migrateLegacyBox(obj) {
   const contentH = Math.max(1, fmt.h - padT - padB);
   const colW = contentW * (mwp / 100);
   const colX = padL + (contentW - colW) / 2;
-  return sanitizeBox({
-    x: colX / fmt.w, w: colW / fmt.w,
-    y: (padT + offY) / fmt.h, h: contentH / fmt.h
-  });
+  return { x: colX / fmt.w, w: colW / fmt.w, y: (padT + offY) / fmt.h, h: contentH / fmt.h };
 }
 
 function applyPreset(obj) {
-  // Preset legacy (sin box pero con campos de posición viejos) → reconstruir.
-  if (obj && !obj.box && (obj.padTop != null || obj.maxWidthPct != null || obj.offsetY != null)) {
-    obj = { ...obj, box: migrateLegacyBox(obj) };
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('preset inválido');
+  let layers;
+  if (Array.isArray(obj.layers)) {
+    layers = obj.layers.map(sanitizeLayer).filter(Boolean);
+  } else {
+    // Preset v1 (un solo texto): se convierte en una capa de texto.
+    const hasLegacyPos = obj.padTop != null || obj.maxWidthPct != null || obj.offsetY != null;
+    const box = obj.box || (hasLegacyPos ? migrateLegacyBox(obj) : DEFAULT_BOX);
+    const l = sanitizeLayer({ ...obj, type: 'text', color: obj.textColor, box });
+    layers = l ? [l] : [];
   }
-  state = { ...freshDefaults(), ...obj };
-  state.box = sanitizeBox(state.box);
-  // descartar claves obsoletas (padding/col%/offset de presets viejos, etc.)
-  Object.keys(state).forEach(k => {
-    if (!(k in DEFAULTS)) delete state[k];
-  });
-  syncUIFromState();
-  scheduleRender();
-}
-function resetPreset() {
-  state = freshDefaults();
+  state = {
+    format: FORMATS[obj.format] ? obj.format : 'square',
+    bgColor: isColor(obj.bgColor) ? obj.bgColor : '#ffffff',
+    jpgQuality: oneOf(Number(obj.jpgQuality), JPG_QUALITIES, 0.92),
+    layers
+  };
+  const top = state.layers[state.layers.length - 1];
+  selectedId = top ? top.id : null;
+  cropMode = false;
   syncUIFromState();
   scheduleRender();
 }
 
-document.getElementById('presetSave').addEventListener('click', savePreset);
-document.getElementById('presetLoad').addEventListener('click', loadPreset);
-document.getElementById('presetReset').addEventListener('click', resetPreset);
-document.getElementById('presetFile').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
+function resetAll() {
+  state = freshState();
+  selectedId = state.layers[0].id;
+  cropMode = false;
+  syncUIFromState();
+  scheduleRender();
+}
+
+// ============================================================
+// IMÁGENES
+// ============================================================
+function loadImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const done = () => { URL.revokeObjectURL(url); resolve({ img, w: img.naturalWidth, h: img.naturalHeight }); };
+      if (img.decode) img.decode().then(done, done); else done();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('imagen ilegible')); };
+    img.src = url;
+  });
+}
+
+// Las imágenes nuevas entran debajo de los textos y encima de las
+// imágenes que ya haya: el caso típico es una foto de fondo con texto.
+async function addImageFiles(files) {
+  const list = Array.from(files || []).filter(f => f && f.type && f.type.startsWith('image/'));
+  if (!list.length) return;
+  let added = 0;
+  for (const file of list) {
     try {
-      const obj = JSON.parse(reader.result);
-      applyPreset(obj);
-    } catch (err) {
-      alert('preset inválido');
+      const im = await loadImageFile(file);
+      const layer = makeImageLayer({ name: file.name || 'imagen pegada' });
+      images.set(layer.id, im);
+      const firstText = state.layers.findIndex(l => l.type === 'text');
+      state.layers.splice(firstText === -1 ? state.layers.length : firstText, 0, layer);
+      selectedId = layer.id;
+      added++;
+    } catch (e) {
+      toast(`no se pudo leer ${file.name || 'la imagen'}`);
     }
-  };
-  reader.readAsText(file);
-  e.target.value = '';
-});
-
-// ============================================================
-// SYNC UI ↔ STATE
-// ============================================================
-function bindRange(id, key, formatter = (v) => v) {
-  const el = document.getElementById(id);
-  const valEl = document.getElementById(id + 'Val');
-  const update = () => {
-    const v = parseFloat(el.value);
-    state[key] = v;
-    if (valEl) valEl.textContent = formatter(v);
-
-    // Mover fontSize manualmente desactiva auto-fit
-    if (id === 'fontSize' && state.autoFit) {
-      state.autoFit = false;
-      document.getElementById('autoFit').checked = false;
-      valEl.classList.remove('computed');
-    }
-    scheduleRender();
-  };
-  el.addEventListener('input', update);
+  }
+  if (added) { cropMode = false; syncUIFromState(); scheduleRender(); }
 }
 
-function bindSelect(id, key) {
-  const el = document.getElementById(id);
-  el.addEventListener('change', () => {
-    state[key] = el.value;
+async function replaceImage(id, file) {
+  const layer = getLayer(id);
+  if (!layer || layer.type !== 'image' || !file) return;
+  try {
+    const im = await loadImageFile(file);
+    images.set(layer.id, im);
+    layer.name = file.name || 'imagen';
+    layer.zoom = 1; layer.panX = 0; layer.panY = 0;
+    syncUIFromState();
     scheduleRender();
-  });
+  } catch (e) {
+    toast(`no se pudo leer ${file.name || 'la imagen'}`);
+  }
 }
 
-function bindSegmented(id, key) {
-  const root = document.getElementById(id);
-  root.querySelectorAll('.seg-btn').forEach(btn => {
+let imageTargetId = null;   // null = agregar capas; id = reemplazar esa capa
+function pickImage(targetId) {
+  imageTargetId = targetId;
+  const input = $('imageFile');
+  input.multiple = !targetId;
+  input.click();
+}
+
+// ============================================================
+// OPERACIONES DE CAPA
+// ============================================================
+function select(id) {
+  if (selectedId === id && !cropMode) return;
+  selectedId = id;
+  cropMode = false;
+  syncUIFromState();
+  syncOverlay();
+  updateMeta();
+}
+
+function addTextLayer() {
+  // hereda la tipografía de la capa de texto seleccionada (o la de más arriba)
+  const sel = getSel();
+  let base = sel && sel.type === 'text' ? sel : null;
+  if (!base) for (let i = state.layers.length - 1; i >= 0; i--) { if (state.layers[i].type === 'text') { base = state.layers[i]; break; } }
+  const inherit = {};
+  if (base) ['color', 'fontFamily', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textTransform', 'alignH', 'wrapMode', 'avoidWidows'].forEach(k => { inherit[k] = base[k]; });
+  const layer = makeTextLayer({ ...inherit, text: 'Texto', box: { x: 0.15, y: 0.4, w: 0.7, h: 0.2 } });
+  state.layers.push(layer);
+  selectedId = layer.id;
+  cropMode = false;
+  syncUIFromState();
+  scheduleRender();
+  const ta = $('text');
+  ta.focus();
+  ta.select();
+}
+
+function moveLayer(dir) {
+  const i = layerIndex(selectedId), j = i + dir;
+  if (i < 0 || j < 0 || j >= state.layers.length) return;
+  [state.layers[i], state.layers[j]] = [state.layers[j], state.layers[i]];
+  syncUIFromState();
+  scheduleRender();
+}
+
+function duplicateLayer() {
+  const l = getSel();
+  if (!l) return;
+  const copy = JSON.parse(JSON.stringify(l));
+  copy.id = newId();
+  copy.locked = false;
+  copy.box = sanitizeBox({ ...copy.box, x: copy.box.x + 0.03, y: copy.box.y + 0.03 }, copy.box);
+  if (images.has(l.id)) images.set(copy.id, images.get(l.id));
+  state.layers.splice(layerIndex(l.id) + 1, 0, copy);
+  selectedId = copy.id;
+  cropMode = false;
+  syncUIFromState();
+  scheduleRender();
+}
+
+function deleteLayer() {
+  const i = layerIndex(selectedId);
+  if (i < 0) return;
+  state.layers.splice(i, 1);
+  const next = state.layers[Math.min(i, state.layers.length - 1)];
+  selectedId = next ? next.id : null;
+  cropMode = false;
+  syncUIFromState();
+  scheduleRender();
+}
+
+function setCrop(on) {
+  const l = getSel();
+  cropMode = !!on && !!l && l.type === 'image' && !l.locked && images.has(l.id);
+  $('cropToggle').classList.toggle('on', cropMode);
+  syncOverlay();
+  updateMeta();
+}
+
+// ============================================================
+// UI: selectores y lista
+// ============================================================
+function buildFormatSelector() {
+  const grid = $('formatGrid');
+  const max = 50;
+  Object.entries(FORMATS).forEach(([key, fmt]) => {
+    const ratio = fmt.w / fmt.h;
+    const shapeW = ratio >= 1 ? max : max * ratio;
+    const shapeH = ratio >= 1 ? max / ratio : max;
+    const btn = document.createElement('button');
+    btn.className = 'format-btn';
+    btn.dataset.format = key;
+    btn.innerHTML = `<div class="format-shape" style="width:${shapeW}px;height:${shapeH}px;"></div><span class="format-label">${fmt.label}</span>`;
     btn.addEventListener('click', () => {
-      root.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      state[key] = btn.dataset.v;
+      state.format = key;
+      syncUIFromState();
       scheduleRender();
     });
+    grid.appendChild(btn);
   });
 }
 
-// ============================================================
-// BOTTOM SHEET MÓVIL
-// La barra inferior abre un sheet con los controles de cada
-// categoría. Se reutilizan las secciones reales del aside:
-// se mueve la .section-body al sheet y se devuelve al cerrar,
-// manteniendo los bindings intactos (no se recrean controles).
-// ============================================================
-const CAT_TITLES = {
-  formato: 'formato',
-  texto: 'texto',
-  color: 'color',
-  tipografia: 'tipografía',
-  layout: 'layout',
-  archivo: 'archivo'
-};
-
-// Modelo sin movimiento de nodos: el aside ES el sheet. Cada categoría
-// corresponde a una .section[data-section-id] que ya vive en el aside con
-// sus bindings intactos. Abrir = marcar esa sección como activa (visible) y
-// subir el aside. Cerrar = bajar el aside. Sin placeholders, sin timeouts,
-// sin races.
-let activeCat = null;
-
-function showCategory(cat) {
-  const sec = document.querySelector(`.section[data-section-id="${cat}"]`);
-  if (!sec) return;
-  document.querySelectorAll('.section').forEach(s => {
-    s.classList.toggle('sheet-active', s === sec);
+function buildFontSelector() {
+  const sel = $('fontFamily');
+  ['serif', 'sans', 'display', 'mono', 'slab'].forEach(cat => {
+    const og = document.createElement('optgroup');
+    og.label = cat;
+    FONTS.filter(f => f.cat === cat).forEach(f => {
+      const opt = document.createElement('option');
+      opt.value = f.name;
+      opt.textContent = f.name;
+      og.appendChild(opt);
+    });
+    sel.appendChild(og);
   });
-  document.querySelectorAll('.nav-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.cat === cat);
-  });
-  document.getElementById('aside').scrollTop = 0;
 }
 
-function openSheet(cat) {
-  if (activeCat === cat) { closeSheet(); return; }  // re-tap cierra
-  showCategory(cat);
-  document.getElementById('aside').classList.add('sheet-open');
-  document.getElementById('sheetBackdrop').classList.add('show');
-  activeCat = cat;
+// El selector de peso muestra solo los pesos que la familia tiene; la
+// itálica se desactiva si la familia no la trae.
+function buildWeightOptions(layer) {
+  const f = FONT_BY_NAME[layer.fontFamily];
+  const sel = $('fontWeight');
+  sel.innerHTML = '';
+  f.w.forEach(w => {
+    const opt = document.createElement('option');
+    opt.value = String(w);
+    opt.textContent = `${w} ${WEIGHT_NAMES[w] || ''}`.trim();
+    sel.appendChild(opt);
+  });
+  sel.value = String(layer.fontWeight);
+  sel.disabled = f.w.length === 1;
+  const st = $('fontStyle');
+  st.value = layer.fontStyle;
+  st.disabled = !f.i;
+  st.title = f.i ? '' : 'esta familia no tiene itálica';
 }
 
-function closeSheet() {
-  document.getElementById('aside').classList.remove('sheet-open');
-  document.getElementById('sheetBackdrop').classList.remove('show');
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-  activeCat = null;
+const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const ICON_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+
+function layerLabel(l) {
+  if (l.type === 'image') return l.name || 'imagen';
+  const t = l.text.replace(/\s+/g, ' ').trim();
+  return t || '(texto vacío)';
 }
 
-function setupMobileSheet() {
-  document.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.addEventListener('click', () => openSheet(btn.dataset.cat));
-  });
-  document.getElementById('sheetBackdrop').addEventListener('click', closeSheet);
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && activeCat) closeSheet();
-  });
+function renderLayerList() {
+  const list = $('layerList');
+  list.innerHTML = '';
+  for (let i = state.layers.length - 1; i >= 0; i--) {   // la de arriba primero
+    const l = state.layers[i];
+    const row = document.createElement('div');
+    row.className = 'layer-row' + (l.id === selectedId ? ' sel' : '') + (l.visible ? '' : ' off');
+    row.dataset.id = l.id;
 
-  // Acciones de archivo (móvil) → reusan los handlers existentes
-  document.getElementById('mPresetSave').addEventListener('click', savePreset);
-  document.getElementById('mPresetLoad').addEventListener('click', loadPreset);
-  document.getElementById('mPresetReset').addEventListener('click', resetPreset);
-  document.getElementById('mExportPng').addEventListener('click', () => exportImage('png'));
-  document.getElementById('mExportJpg').addEventListener('click', () => exportImage('jpg'));
-  document.getElementById('mJpgQuality').addEventListener('change', (e) => {
-    state.jpgQuality = parseFloat(e.target.value);
-    document.getElementById('jpgQuality').value = state.jpgQuality;
-  });
+    const vis = document.createElement('button');
+    vis.className = 'icon-btn' + (l.visible ? '' : ' dim');
+    vis.dataset.act = 'vis';
+    vis.title = l.visible ? 'Ocultar' : 'Mostrar';
+    vis.innerHTML = ICON_EYE;
 
-  // Mostrar una categoría por defecto (no abre el sheet, solo prepara cuál
-  // se verá al abrirlo la primera vez)
-  showCategory('texto');
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    const lock = document.createElement('button');
+    lock.className = 'icon-btn' + (l.locked ? '' : ' dim');
+    lock.dataset.act = 'lock';
+    lock.title = l.locked ? 'Desbloquear' : 'Bloquear (no se mueve ni se selecciona desde el lienzo)';
+    lock.innerHTML = ICON_LOCK;
+
+    const type = document.createElement('span');
+    type.className = 'layer-type';
+    type.textContent = l.type === 'text' ? 'T' : '▣';
+
+    const name = document.createElement('span');
+    name.className = 'layer-name';
+    name.textContent = layerLabel(l);
+    name.title = name.textContent;
+
+    row.append(vis, lock, type, name);
+    list.appendChild(row);
+  }
 }
 
-function updateAutoFitUI() {
-  const valEl = document.getElementById('fontSizeVal');
-  if (!state.autoFit) valEl.classList.remove('computed');
+function setSegmented(id, value) {
+  document.querySelectorAll(`#${id} .seg-btn`).forEach(b => b.classList.toggle('active', b.dataset.v === value));
+}
+
+// Qué secciones aplican según el tipo de la capa seleccionada.
+function updateSections() {
+  const l = getSel();
+  document.querySelectorAll('.section[data-for]').forEach(s => {
+    const na = !l || l.type !== s.dataset.for;
+    s.classList.toggle('na', na);
+    const nav = document.querySelector(`.nav-btn[data-cat="${s.dataset.sectionId}"]`);
+    if (nav) nav.classList.toggle('na', na);
+  });
+  if (isMobile && activeCat) {
+    const sec = document.querySelector(`.section[data-section-id="${activeCat}"]`);
+    if (sec && sec.classList.contains('na')) openSheet('capas');
+  }
 }
 
 function syncUIFromState() {
-  document.querySelectorAll('.format-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.format === state.format);
-  });
-  document.getElementById('text').value = state.text;
-  document.getElementById('bgColor').value = state.bgColor;
-  document.getElementById('textColor').value = state.textColor;
-  document.getElementById('fontFamily').value = state.fontFamily;
-  document.getElementById('fontWeight').value = state.fontWeight;
-  document.getElementById('fontStyle').value = state.fontStyle;
-  document.getElementById('autoFit').checked = state.autoFit;
-  document.getElementById('fontSize').value = state.fontSize;
-  document.getElementById('fontSizeVal').textContent = state.fontSize;
-  document.getElementById('lineHeight').value = state.lineHeight;
-  document.getElementById('lineHeightVal').textContent = Number(state.lineHeight).toFixed(2);
-  document.getElementById('letterSpacing').value = state.letterSpacing;
-  document.getElementById('letterSpacingVal').textContent = state.letterSpacing;
-  document.getElementById('textTransform').value = state.textTransform;
-  updateAutoFitUI();
-  document.querySelectorAll('#alignH .seg-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.v === state.alignH);
-  });
-  document.querySelectorAll('#alignV .seg-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.v === state.alignV);
-  });
-  document.querySelectorAll('#wrapMode .seg-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.v === state.wrapMode);
-  });
-  document.getElementById('avoidWidows').checked = state.avoidWidows;
-  document.getElementById('jpgQuality').value = state.jpgQuality;
-  syncBoxOverlay();
+  // lienzo
+  document.querySelectorAll('.format-btn').forEach(b => b.classList.toggle('active', b.dataset.format === state.format));
+  $('bgColor').value = state.bgColor;
+  $('jpgQuality').value = String(state.jpgQuality);
+  $('mJpgQuality').value = String(state.jpgQuality);
+
+  renderLayerList();
+  updateSections();
+
+  const l = getSel();
+  const i = layerIndex(selectedId);
+  $('layerProps').classList.toggle('hidden', !l);
+  $('layerUp').disabled = !l || i >= state.layers.length - 1;
+  $('layerDown').disabled = !l || i <= 0;
+  $('layerDup').disabled = !l;
+  $('layerDel').disabled = !l;
+  $('cropToggle').classList.toggle('on', cropMode);
+  if (!l) return;
+
+  const op = Math.round(l.opacity * 100);
+  $('opacity').value = op;
+  $('opacityVal').textContent = op;
+
+  if (l.type === 'text') {
+    if ($('text').value !== l.text) $('text').value = l.text;
+    $('fontFamily').value = l.fontFamily;
+    buildWeightOptions(l);
+    $('textColor').value = l.color;
+    $('autoFit').checked = l.autoFit;
+    $('fontSize').value = l.fontSize;
+    $('lineHeight').value = l.lineHeight;
+    $('lineHeightVal').textContent = Number(l.lineHeight).toFixed(2);
+    $('letterSpacing').value = l.letterSpacing;
+    $('letterSpacingVal').textContent = l.letterSpacing;
+    $('textTransform').value = l.textTransform;
+    setSegmented('alignH', l.alignH);
+    setSegmented('alignV', l.alignV);
+    setSegmented('wrapMode', l.wrapMode);
+    $('avoidWidows').checked = l.avoidWidows;
+    updateComputedUI();
+  } else {
+    const im = images.get(l.id);
+    $('imageName').textContent = im
+      ? `${l.name || 'imagen'} · ${im.w}×${im.h} px`
+      : 'capa sin imagen cargada (los presets no guardan las imágenes).';
+    setSegmented('imageFit', l.fit);
+    $('imageZoom').value = l.zoom;
+    $('imageZoomVal').textContent = Number(l.zoom).toFixed(2);
+    $('cropToggle').disabled = !im;
+    $('cropCenter').disabled = !im;
+    $('boxToImage').disabled = !im;
+  }
+}
+
+// Aplica un cambio a la capa seleccionada (si es del tipo esperado).
+function editSel(type, fn) {
+  const l = getSel();
+  if (!l || (type && l.type !== type)) return;
+  fn(l);
+  scheduleRender();
 }
 
 // ============================================================
-// CAJA DE TEXTO — overlay interactivo (Pointer Events)
-// Coordenadas normalizadas (0–1). El rect y las asas se posicionan
-// en % del wrap, así escalan solos con el formato y el resize. El
-// delta del puntero en px de pantalla se divide por el tamaño visible
-// del wrap para pasarlo a normalizado. Patrón window-listener (sin
-// setPointerCapture): simple y fiable en ratón y táctil; touch-action:
-// none en CSS evita que el dedo haga scroll/zoom encima.
-// La matemática de applyBoxDrag está verificada en box_logic_test.js.
+// OVERLAY INTERACTIVO (Pointer Events)
+// Un .hit por capa visible, en orden de capas. Solo se reconstruye el
+// DOM cuando cambia la estructura (capas, orden, selección, bloqueo);
+// en cada render solo se actualizan posiciones.
 // ============================================================
-function syncBoxOverlay() {
-  const rect = document.getElementById('boxRect');
-  if (!rect) return;
-  const b = state.box;
-  rect.style.left = (b.x * 100) + '%';
-  rect.style.top = (b.y * 100) + '%';
-  rect.style.width = (b.w * 100) + '%';
-  rect.style.height = (b.h * 100) + '%';
-}
+const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+let overlaySig = '';
+const overlayEls = new Map();
 
-let boxDrag = null;
+function syncOverlay() {
+  const ov = $('boxOverlay');
+  const sig = state.layers.map(l => `${l.id}${l.visible ? 'v' : ''}${l.locked ? 'k' : ''}`).join(',') + '|' + selectedId;
+  if (sig !== overlaySig) {
+    overlaySig = sig;
+    ov.innerHTML = '';
+    overlayEls.clear();
+    state.layers.forEach(l => {
+      if (!l.visible) return;
+      const el = document.createElement('div');
+      el.className = 'hit';
+      el.dataset.id = l.id;
+      if (l.id === selectedId && !l.locked) {
+        HANDLES.forEach(h => {
+          const hd = document.createElement('div');
+          hd.className = 'box-handle';
+          hd.dataset.h = h;
+          el.appendChild(hd);
+        });
+      }
+      ov.appendChild(el);
+      overlayEls.set(l.id, el);
+    });
+  }
+  state.layers.forEach(l => {
+    const el = overlayEls.get(l.id);
+    if (!el) return;
+    el.style.left = (l.box.x * 100) + '%';
+    el.style.top = (l.box.y * 100) + '%';
+    el.style.width = (l.box.w * 100) + '%';
+    el.style.height = (l.box.h * 100) + '%';
+    const sel = l.id === selectedId;
+    el.classList.toggle('sel', sel);
+    el.classList.toggle('locked', l.locked);
+    el.classList.toggle('crop', sel && cropMode);
+    el.classList.toggle('empty', l.type === 'image' && !images.has(l.id));
+  });
+}
 
 function applyBoxDrag(box0, mode, dxN, dyN) {
   let { x, y, w, h } = box0;
@@ -2013,153 +2323,459 @@ function applyBoxDrag(box0, mode, dxN, dyN) {
   return { x, y, w, h };
 }
 
-function onBoxPointerMove(e) {
-  if (!boxDrag) return;
-  const dxN = (e.clientX - boxDrag.startX) / boxDrag.wrapW;
-  const dyN = (e.clientY - boxDrag.startY) / boxDrag.wrapH;
-  state.box = applyBoxDrag(boxDrag.box0, boxDrag.mode, dxN, dyN);
-  syncBoxOverlay();
+// Shift en una esquina: mantiene la proporción de la caja, anclando la
+// esquina opuesta y sin salirse del lienzo.
+function applyAspect(box0, mode, b) {
+  const aspect = box0.w / box0.h;
+  const west = mode.includes('w'), north = mode.includes('n');
+  const anchorX = west ? box0.x + box0.w : box0.x;
+  const anchorY = north ? box0.y + box0.h : box0.y;
+  const maxW = west ? anchorX : 1 - anchorX;
+  const maxH = north ? anchorY : 1 - anchorY;
+  let w = b.w, h = w / aspect;
+  if (h < MIN_BOX) { h = MIN_BOX; w = h * aspect; }
+  if (w < MIN_BOX) { w = MIN_BOX; h = w / aspect; }
+  if (w > maxW) { w = maxW; h = w / aspect; }
+  if (h > maxH) { h = maxH; w = h * aspect; }
+  return { x: west ? anchorX - w : anchorX, y: north ? anchorY - h : anchorY, w, h };
+}
+
+let drag = null;
+
+function onDragMove(e) {
+  if (!drag) return;
+  const l = getLayer(drag.id);
+  if (!l) { endDrag(); return; }
+  if (!drag.moved) {
+    // umbral: por debajo de 3 px se considera clic, no arrastre
+    if (Math.abs(e.clientX - drag.startX) + Math.abs(e.clientY - drag.startY) < 3) return;
+    drag.moved = true;
+  }
+  const dxN = (e.clientX - drag.startX) / drag.wrapW;
+  const dyN = (e.clientY - drag.startY) / drag.wrapH;
+  if (drag.mode === 'pan') {
+    const im = images.get(l.id);
+    if (!im) return;
+    const g = imageGeom(l, im, FORMATS[state.format]);
+    l.panX = clamp(drag.pan0.x + dxN / l.box.w, -g.limX, g.limX);
+    l.panY = clamp(drag.pan0.y + dyN / l.box.h, -g.limY, g.limY);
+  } else {
+    let b = applyBoxDrag(drag.box0, drag.mode, dxN, dyN);
+    if (e.shiftKey && drag.mode.length === 2) b = applyAspect(drag.box0, drag.mode, b);
+    l.box = b;
+  }
+  syncOverlay();
   scheduleRender();
 }
 
-function endBoxDrag() {
-  boxDrag = null;
-  window.removeEventListener('pointermove', onBoxPointerMove);
-  window.removeEventListener('pointerup', endBoxDrag);
-  window.removeEventListener('pointercancel', endBoxDrag);
+function endDrag() {
+  const d = drag;
+  drag = null;
+  window.removeEventListener('pointermove', onDragMove);
+  window.removeEventListener('pointerup', endDrag);
+  window.removeEventListener('pointercancel', endDrag);
+  // fue un clic sin arrastre sobre otra capa: ahora sí se selecciona esa
+  if (d && d.clickSelect && !d.moved) select(d.clickSelect);
 }
 
-function startBoxDrag(e, mode) {
-  e.preventDefault();
-  e.stopPropagation();
-  const wrap = document.getElementById('canvasWrap');
-  boxDrag = {
-    mode,
-    startX: e.clientX,
-    startY: e.clientY,
-    box0: { ...state.box },
+function startDrag(e, mode, layer, clickSelect = null) {
+  const wrap = $('canvasWrap');
+  drag = {
+    id: layer.id, mode, clickSelect, moved: false,
+    startX: e.clientX, startY: e.clientY,
+    box0: { ...layer.box },
+    pan0: { x: layer.panX || 0, y: layer.panY || 0 },
     wrapW: wrap.clientWidth || 1,
     wrapH: wrap.clientHeight || 1
   };
-  window.addEventListener('pointermove', onBoxPointerMove);
-  window.addEventListener('pointerup', endBoxDrag);
-  window.addEventListener('pointercancel', endBoxDrag);
+  window.addEventListener('pointermove', onDragMove);
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
 }
 
-function setupBoxOverlay() {
-  const rect = document.getElementById('boxRect');
-  if (!rect) return;
-  // Cuerpo del rect = mover (las asas detienen la propagación, así que
-  // este listener solo se dispara al arrastrar el interior).
-  rect.addEventListener('pointerdown', (e) => {
-    if (e.target.classList.contains('box-handle')) return;
-    startBoxDrag(e, 'move');
+function blurActive() {
+  const a = document.activeElement;
+  if (a && a !== document.body && a.blur) a.blur();
+}
+
+function pointerInBox(e, box) {
+  const r = $('canvasWrap').getBoundingClientRect();
+  const nx = (e.clientX - r.left) / (r.width || 1), ny = (e.clientY - r.top) / (r.height || 1);
+  return nx >= box.x && nx <= box.x + box.w && ny >= box.y && ny <= box.y + box.h;
+}
+
+let lastDown = { id: null, t: 0 };
+
+function onLayerDoubleClick(layer) {
+  if (layer.type === 'text') {
+    const ta = $('text');
+    if (isMobile) openSheetIfClosed('texto');
+    ta.focus();
+    ta.select();
+  } else if (!images.has(layer.id)) {
+    pickImage(layer.id);
+  } else {
+    setCrop(!cropMode);
+  }
+}
+
+function setupOverlay() {
+  const ov = $('boxOverlay');
+  ov.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const hit = e.target.closest('.hit');
+    if (!hit) return;
+    const layer = getLayer(hit.dataset.id);
+    if (!layer) return;
+    const handle = e.target.closest('.box-handle');
+    e.stopPropagation();
+    blurActive();
+
+    // doble clic propio (el DOM del overlay se reconstruye al seleccionar)
+    const now = performance.now();
+    const isDouble = !handle && lastDown.id === layer.id && now - lastDown.t < 380;
+    lastDown = { id: isDouble ? null : layer.id, t: now };
+
+    // Si ya hay una capa seleccionada y el puntero cae dentro de su caja,
+    // arrastrar la mueve aunque tenga otra capa encima; un clic sin
+    // arrastre selecciona la de arriba (como en Figma o Canva).
+    const cur = getSel();
+    if (!handle && !isDouble && cur && cur.id !== layer.id && !cur.locked && pointerInBox(e, cur.box)) {
+      startDrag(e, cropMode && cur.type === 'image' ? 'pan' : 'move', cur, layer.id);
+      return;
+    }
+
+    if (selectedId !== layer.id) select(layer.id);
+    if (isDouble) { onLayerDoubleClick(layer); return; }
+    if (layer.locked) return;
+
+    const mode = handle ? handle.dataset.h : (cropMode && layer.type === 'image' ? 'pan' : 'move');
+    startDrag(e, mode, layer);
   });
-  // Cada asa redimensiona anclando el lado/esquina opuesto.
-  rect.querySelectorAll('.box-handle').forEach(handle => {
-    handle.addEventListener('pointerdown', (e) => startBoxDrag(e, handle.dataset.h));
+
+  // clic en el lienzo vacío: deseleccionar
+  $('canvasWrap').addEventListener('pointerdown', (e) => {
+    if (e.target === canvas) { blurActive(); select(null); }
   });
-  syncBoxOverlay();
+
+  // rueda = zoom mientras se reencuadra
+  $('canvasWrap').addEventListener('wheel', (e) => {
+    const l = getSel();
+    if (!cropMode || !l || l.type !== 'image') return;
+    e.preventDefault();
+    l.zoom = clamp(l.zoom * Math.exp(-e.deltaY * 0.0015), 1, 5);
+    $('imageZoom').value = l.zoom;
+    $('imageZoomVal').textContent = l.zoom.toFixed(2);
+    scheduleRender();
+  }, { passive: false });
+}
+
+// ============================================================
+// BOTTOM SHEET MÓVIL
+// El aside ES el sheet: cada categoría es una .section[data-section-id].
+// ============================================================
+let activeCat = null;
+
+function showCategory(cat) {
+  const sec = document.querySelector(`.section[data-section-id="${cat}"]`);
+  if (!sec) return;
+  document.querySelectorAll('.section').forEach(s => s.classList.toggle('sheet-active', s === sec));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === cat));
+  $('aside').scrollTop = 0;
+}
+function openSheet(cat) {
+  if (activeCat === cat) { closeSheet(); return; }   // re-tap cierra
+  showCategory(cat);
+  $('aside').classList.add('sheet-open');
+  $('sheetBackdrop').classList.add('show');
+  activeCat = cat;
+}
+function openSheetIfClosed(cat) { if (activeCat !== cat) openSheet(cat); }
+function closeSheet() {
+  $('aside').classList.remove('sheet-open');
+  $('sheetBackdrop').classList.remove('show');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  activeCat = null;
+}
+
+function setupMobileSheet() {
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => openSheet(btn.dataset.cat));
+  });
+  $('sheetBackdrop').addEventListener('click', closeSheet);
+  $('mUndo').addEventListener('click', undo);
+  $('mPresetSave').addEventListener('click', savePreset);
+  $('mPresetLoad').addEventListener('click', loadPreset);
+  $('mPresetReset').addEventListener('click', resetAll);
+  $('mExportPng').addEventListener('click', () => exportImage('png'));
+  $('mExportJpg').addEventListener('click', () => exportImage('jpg'));
+  $('mJpgQuality').addEventListener('change', (e) => {
+    state.jpgQuality = parseFloat(e.target.value);
+    $('jpgQuality').value = String(state.jpgQuality);
+    scheduleCommit();
+  });
+  showCategory('capas');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+}
+
+// ============================================================
+// TECLADO, PEGAR Y SOLTAR
+// ============================================================
+function setupGlobalInput() {
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    const tag = t && t.tagName;
+    const textEntry = tag === 'TEXTAREA' || (tag === 'INPUT' && (t.type === 'text' || t.type === 'number'));
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+
+    if (mod && key === 'z') {
+      if (textEntry) return;             // deshacer nativo del campo de texto
+      e.preventDefault();
+      if (e.shiftKey) redo(); else undo();
+      return;
+    }
+    if (mod && key === 'y') { if (textEntry) return; e.preventDefault(); redo(); return; }
+
+    if (e.key === 'Escape') {
+      if (cropMode) setCrop(false);
+      else if (activeCat) closeSheet();
+      else if (textEntry) t.blur();
+      else select(null);
+      return;
+    }
+    if (textEntry) return;
+
+    const l = getSel();
+    if (!l) return;
+    if (mod && key === 'd') { e.preventDefault(); duplicateLayer(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteLayer(); return; }
+
+    // flechas: mover la caja 1 px del lienzo (10 con shift)
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[e.key] && tag !== 'INPUT' && tag !== 'SELECT' && !l.locked) {
+      e.preventDefault();
+      const fmt = FORMATS[state.format];
+      const step = e.shiftKey ? 10 : 1;
+      l.box = applyBoxDrag(l.box, 'move', arrows[e.key][0] * step / fmt.w, arrows[e.key][1] * step / fmt.h);
+      scheduleRender();
+    }
+  });
+
+  // pegar una imagen del portapapeles
+  document.addEventListener('paste', (e) => {
+    const files = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(f => f.type.startsWith('image/'));
+    if (!files.length) return;
+    e.preventDefault();
+    addImageFiles(files);
+  });
+
+  // soltar imágenes (o un preset .json) sobre el área de trabajo
+  const main = $('main');
+  const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  main.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); main.classList.add('dropping'); } });
+  main.addEventListener('dragleave', (e) => { if (e.target === main || !main.contains(e.relatedTarget)) main.classList.remove('dropping'); });
+  main.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    main.classList.remove('dropping');
+    const files = Array.from(e.dataTransfer.files || []);
+    const json = files.find(f => f.type === 'application/json' || /\.json$/i.test(f.name));
+    if (json) readPresetFile(json);
+    else addImageFiles(files);
+  });
+}
+
+function readPresetFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { applyPreset(JSON.parse(reader.result)); }
+    catch (err) { toast('preset inválido'); }
+  };
+  reader.onerror = () => toast('no se pudo leer el archivo');
+  reader.readAsText(file);
 }
 
 // ============================================================
 // INIT
 // ============================================================
+function bindSegmented(id, fn) {
+  const root = $(id);
+  root.querySelectorAll('.seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => { fn(btn.dataset.v); setSegmented(id, btn.dataset.v); });
+  });
+}
+
 function init() {
   buildFormatSelector();
   buildFontSelector();
 
-  document.getElementById('text').addEventListener('input', (e) => {
-    state.text = e.target.value;
-    scheduleRender();
+  // ----- header / archivo -----
+  $('undoBtn').addEventListener('click', undo);
+  $('redoBtn').addEventListener('click', redo);
+  $('presetSave').addEventListener('click', savePreset);
+  $('presetLoad').addEventListener('click', loadPreset);
+  $('presetReset').addEventListener('click', resetAll);
+  $('presetFile').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) readPresetFile(file);
+    e.target.value = '';
+  });
+  $('imageFile').addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []);
+    const target = imageTargetId;
+    imageTargetId = null;
+    e.target.value = '';
+    if (!files.length) return;
+    if (target) replaceImage(target, files[0]); else addImageFiles(files);
+  });
+  $('exportPng').addEventListener('click', () => exportImage('png'));
+  $('exportJpg').addEventListener('click', () => exportImage('jpg'));
+  $('jpgQuality').addEventListener('change', (e) => {
+    state.jpgQuality = parseFloat(e.target.value);
+    $('mJpgQuality').value = String(state.jpgQuality);
+    scheduleCommit();
   });
 
+  // ----- lienzo -----
+  $('bgColor').addEventListener('input', (e) => { state.bgColor = e.target.value; scheduleRender(); });
   document.querySelectorAll('.preset-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       state.bgColor = chip.dataset.bg;
-      state.textColor = chip.dataset.fg;
-      document.getElementById('bgColor').value = state.bgColor;
-      document.getElementById('textColor').value = state.textColor;
+      state.layers.forEach(l => { if (l.type === 'text') l.color = chip.dataset.fg; });
+      syncUIFromState();
       scheduleRender();
     });
   });
 
-  document.getElementById('bgColor').addEventListener('input', (e) => {
-    state.bgColor = e.target.value; scheduleRender();
-  });
-  document.getElementById('textColor').addEventListener('input', (e) => {
-    state.textColor = e.target.value; scheduleRender();
-  });
-
-  bindSelect('fontFamily', 'fontFamily');
-  bindSelect('fontWeight', 'fontWeight');
-  bindSelect('fontStyle', 'fontStyle');
-  bindRange('fontSize', 'fontSize', v => Math.round(v));
-  bindRange('lineHeight', 'lineHeight', v => v.toFixed(2));
-  bindRange('letterSpacing', 'letterSpacing', v => v);
-  bindSelect('textTransform', 'textTransform');
-
-  const autoFitEl = document.getElementById('autoFit');
-  autoFitEl.addEventListener('change', () => {
-    state.autoFit = autoFitEl.checked;
-    // Al apagar auto-fit, fijar el slider en el último tamaño calculado
-    if (!state.autoFit && computedFontSize != null) {
-      const fsEl = document.getElementById('fontSize');
-      const min = parseInt(fsEl.min), max = parseInt(fsEl.max);
-      state.fontSize = Math.min(max, Math.max(min, computedFontSize));
-      fsEl.value = state.fontSize;
-      document.getElementById('fontSizeVal').textContent = state.fontSize;
+  // ----- capas -----
+  $('addText').addEventListener('click', addTextLayer);
+  $('addImage').addEventListener('click', () => pickImage(null));
+  $('layerUp').addEventListener('click', () => moveLayer(1));
+  $('layerDown').addEventListener('click', () => moveLayer(-1));
+  $('layerDup').addEventListener('click', duplicateLayer);
+  $('layerDel').addEventListener('click', deleteLayer);
+  $('layerList').addEventListener('click', (e) => {
+    const row = e.target.closest('.layer-row');
+    if (!row) return;
+    const l = getLayer(row.dataset.id);
+    if (!l) return;
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      if (act.dataset.act === 'vis') l.visible = !l.visible;
+      else l.locked = !l.locked;
+      if (l.id === selectedId && (l.locked || !l.visible)) cropMode = false;
+      syncUIFromState();
+      scheduleRender();
+      return;
     }
-    updateAutoFitUI();
-    scheduleRender();
+    select(l.id);
   });
+  $('opacity').addEventListener('input', (e) => editSel(null, l => {
+    l.opacity = parseFloat(e.target.value) / 100;
+    $('opacityVal').textContent = Math.round(l.opacity * 100);
+  }));
+  $('centerH').addEventListener('click', () => editSel(null, l => { l.box.x = (1 - l.box.w) / 2; }));
+  $('centerV').addEventListener('click', () => editSel(null, l => { l.box.y = (1 - l.box.h) / 2; }));
+  $('fillCanvas').addEventListener('click', () => editSel(null, l => { l.box = { ...FULL_BOX }; }));
 
-  bindSegmented('alignH', 'alignH');
-  bindSegmented('alignV', 'alignV');
-  bindSegmented('wrapMode', 'wrapMode');
-  document.getElementById('avoidWidows').addEventListener('change', (e) => {
-    state.avoidWidows = e.target.checked;
-    scheduleRender();
-  });
+  // ----- texto -----
+  $('text').addEventListener('input', (e) => editSel('text', l => {
+    l.text = e.target.value;
+    const row = document.querySelector(`.layer-row[data-id="${l.id}"] .layer-name`);
+    if (row) { row.textContent = layerLabel(l); row.title = row.textContent; }
+  }));
+  $('fontFamily').addEventListener('change', (e) => editSel('text', l => {
+    l.fontFamily = e.target.value;
+    normalizeFont(l);
+    buildWeightOptions(l);
+  }));
+  $('fontWeight').addEventListener('change', (e) => editSel('text', l => { l.fontWeight = parseInt(e.target.value, 10); }));
+  $('fontStyle').addEventListener('change', (e) => editSel('text', l => { l.fontStyle = e.target.value; normalizeFont(l); }));
+  $('textColor').addEventListener('input', (e) => editSel('text', l => { l.color = e.target.value; }));
+  $('autoFit').addEventListener('change', (e) => editSel('text', l => {
+    l.autoFit = e.target.checked;
+    // al apagar auto-fit, el tamaño manual arranca en el último calculado
+    if (!l.autoFit && computedSizes.has(l.id)) {
+      const fs = $('fontSize');
+      l.fontSize = clamp(computedSizes.get(l.id), +fs.min, +fs.max);
+      fs.value = l.fontSize;
+    }
+  }));
+  $('fontSize').addEventListener('input', (e) => editSel('text', l => {
+    l.fontSize = parseFloat(e.target.value);
+    if (l.autoFit) { l.autoFit = false; $('autoFit').checked = false; }   // mover el tamaño apaga auto-fit
+  }));
+  $('lineHeight').addEventListener('input', (e) => editSel('text', l => {
+    l.lineHeight = parseFloat(e.target.value);
+    $('lineHeightVal').textContent = l.lineHeight.toFixed(2);
+  }));
+  $('letterSpacing').addEventListener('input', (e) => editSel('text', l => {
+    l.letterSpacing = parseFloat(e.target.value);
+    $('letterSpacingVal').textContent = l.letterSpacing;
+  }));
+  $('textTransform').addEventListener('change', (e) => editSel('text', l => { l.textTransform = e.target.value; }));
+  bindSegmented('alignH', v => editSel('text', l => { l.alignH = v; }));
+  bindSegmented('alignV', v => editSel('text', l => { l.alignV = v; }));
+  bindSegmented('wrapMode', v => editSel('text', l => { l.wrapMode = v; }));
+  $('avoidWidows').addEventListener('change', (e) => editSel('text', l => { l.avoidWidows = e.target.checked; }));
 
-  // Caja de texto: arrastre directo sobre el lienzo + botón de reset
-  setupBoxOverlay();
-  document.getElementById('boxReset').addEventListener('click', () => {
-    state.box = { ...DEFAULTS.box };
-    syncBoxOverlay();
-    scheduleRender();
-  });
-
-  document.getElementById('exportPng').addEventListener('click', () => exportImage('png'));
-  document.getElementById('exportJpg').addEventListener('click', () => exportImage('jpg'));
-  document.getElementById('jpgQuality').addEventListener('change', (e) => {
-    state.jpgQuality = parseFloat(e.target.value);
-  });
-
-  window.addEventListener('resize', () => {
+  // ----- imagen -----
+  $('imageReplace').addEventListener('click', () => { const l = getSel(); if (l && l.type === 'image') pickImage(l.id); });
+  bindSegmented('imageFit', v => editSel('image', l => { l.fit = v; }));
+  $('imageZoom').addEventListener('input', (e) => editSel('image', l => {
+    l.zoom = parseFloat(e.target.value);
+    $('imageZoomVal').textContent = l.zoom.toFixed(2);
+  }));
+  $('cropToggle').addEventListener('click', () => setCrop(!cropMode));
+  $('cropCenter').addEventListener('click', () => editSel('image', l => {
+    l.zoom = 1; l.panX = 0; l.panY = 0;
+    $('imageZoom').value = 1; $('imageZoomVal').textContent = '1.00';
+  }));
+  $('boxToCanvas').addEventListener('click', () => editSel('image', l => { l.box = { ...FULL_BOX }; }));
+  $('boxToImage').addEventListener('click', () => editSel('image', l => {
+    const im = images.get(l.id);
+    if (!im) return;
+    // la caja toma la proporción de la imagen, conservando centro y ancho si cabe
     const fmt = FORMATS[state.format];
-    fitCanvasToStage(fmt);
-  });
+    const aspect = im.w / im.h;
+    let w = l.box.w * fmt.w, h = w / aspect;
+    if (h > fmt.h) { h = fmt.h; w = h * aspect; }
+    if (w > fmt.w) { w = fmt.w; h = w / aspect; }
+    const cx = l.box.x + l.box.w / 2, cy = l.box.y + l.box.h / 2;
+    const wn = w / fmt.w, hn = h / fmt.h;
+    l.box = sanitizeBox({ x: cx - wn / 2, y: cy - hn / 2, w: wn, h: hn }, FULL_BOX);
+    l.zoom = 1; l.panX = 0; l.panY = 0;
+    $('imageZoom').value = 1; $('imageZoomVal').textContent = '1.00';
+  }));
 
+  // ----- resets por sección -----
   document.querySelectorAll('.section-reset').forEach(btn => {
-    btn.addEventListener('click', () => resetSection(btn.dataset.section));
+    btn.addEventListener('click', () => {
+      const s = btn.dataset.section;
+      const l = getSel();
+      if (s === 'canvas') { state.format = 'square'; state.bgColor = '#ffffff'; }
+      else if (s === 'typography' && l && l.type === 'text') TYPO_KEYS.forEach(k => { l[k] = TEXT_DEFAULTS[k]; });
+      else if (s === 'layout' && l && l.type === 'text') { LAYOUT_KEYS.forEach(k => { l[k] = TEXT_DEFAULTS[k]; }); l.box = { ...DEFAULT_BOX }; }
+      else if (s === 'image' && l && l.type === 'image') { l.fit = 'cover'; l.zoom = 1; l.panX = 0; l.panY = 0; l.box = { ...FULL_BOX }; }
+      else return;
+      syncUIFromState();
+      scheduleRender();
+    });
   });
 
-  // ResizeObserver: refit del canvas cuando el contenedor cambia de tamaño.
-  // Cubre el momento en que el layout resuelve el alto en móvil (causa del
-  // canvas diminuto) y los cambios de viewport (rotación, teclado virtual).
+  setupOverlay();
+  setupGlobalInput();
+
+  window.addEventListener('resize', () => fitCanvasToStage(FORMATS[state.format]));
   if (typeof ResizeObserver !== 'undefined') {
-    const ro = new ResizeObserver(() => {
-      const fmt = FORMATS[state.format];
-      if (fmt) fitCanvasToStage(fmt);
-    });
-    ro.observe(document.querySelector('.stage'));
+    new ResizeObserver(() => fitCanvasToStage(FORMATS[state.format])).observe(document.querySelector('.stage'));
   }
 
   setupMobileSheet();
-
   applyMobileMode();
-  updateAutoFitUI();
+  syncUIFromState();
+  commitNow();          // estado inicial del historial
   render();
 }
 
