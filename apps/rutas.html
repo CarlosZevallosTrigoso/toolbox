@@ -784,8 +784,8 @@ body.lectura .tramo{grid-template-columns:22px 1fr auto;cursor:pointer}
       <label><input type="checkbox" data-o="separar"> separar ida y vuelta</label>
       <label><input type="checkbox" data-o="flechas"> flechas</label>
       <label><input type="checkbox" data-o="km"> marcas de km</label>
-      <label><input type="checkbox" data-o="dist"> distancia por tramo</label>
-      <label><input type="checkbox" data-o="puntos"> puntos intermedios</label>
+      <label title="con más de 8 tramos solo se rotulan los que tienen nombre"><input type="checkbox" data-o="dist"> distancia por tramo</label>
+      <label title="en la imagen y en lo que compartes; al editar siempre se ven"><input type="checkbox" data-o="vertices"> puntos intermedios</label>
       <label><input type="checkbox" data-o="bloque"> bloque de datos</label>
     </div>
     <div class="par" style="margin-top:10px">
@@ -806,10 +806,11 @@ body.lectura .tramo{grid-template-columns:22px 1fr auto;cursor:pointer}
       <button id="b-html">HTML interactivo</button>
       <button id="b-enlace">copiar enlace</button>
       <button id="b-gpx">GPX</button>
-      <button id="b-imp">importar GPX</button>
+      <button id="b-json">JSON</button>
+      <button id="b-imp">cargar JSON o GPX</button>
     </div>
     <div id="enlace-caja"><input type="text" id="enlace" readonly aria-label="enlace de la ruta"></div>
-    <input type="file" id="archivo" accept=".gpx,application/gpx+xml,text/xml" hidden>
+    <input type="file" id="archivo" accept=".json,.gpx,application/json,application/gpx+xml,text/xml" hidden>
     <p class="nota">la imagen sale con lo que queda dentro del recuadro punteado; mueve o acerca el mapa para ajustarlo.</p>
   </section>
   <section class="ed">
@@ -837,7 +838,7 @@ body.lectura .tramo{grid-template-columns:22px 1fr auto;cursor:pointer}
 const FUENTE='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
 
 //<puro>
-const OPC_DEF={cIda:'#c8401e',cVuelta:'#1f5fa8',grosor:5,separar:true,flechas:true,km:true,dist:true,puntos:true,bloque:true,fondo:'osm',ritmo:'',objetivo:'',formato:'4:5',escala:1,modo:'ruta'};
+const OPC_DEF={cIda:'#c8401e',cVuelta:'#1f5fa8',grosor:5,separar:true,flechas:true,km:true,dist:true,vertices:false,bloque:true,fondo:'osm',ritmo:'',objetivo:'',formato:'4:5',escala:1,modo:'ruta'};
 const RT=6371008.8,RAD=Math.PI/180;
 function hav(a,b){
   const dLat=(b[0]-a[0])*RAD,dLng=(b[1]-a[1])*RAD;
@@ -868,7 +869,7 @@ function decPoli(str){
 // La dirección en cada vértice se toma sobre una ventana de w px para que la geometría densa no tiemble.
 function desplazar(P,d,w){
   const n=P.length;if(!d||n<2)return P;
-  w=w||4;const out=new Array(n);
+  w=Math.max(w||4,Math.abs(d)*1.5);const out=new Array(n);
   for(let i=0;i<n;i++){
     let j=i,k=i;
     while(j>0&&Math.hypot(P[i][0]-P[j][0],P[i][1]-P[j][1])<w)j--;
@@ -876,7 +877,23 @@ function desplazar(P,d,w){
     const dx=P[k][0]-P[j][0],dy=P[k][1]-P[j][1],l=Math.hypot(dx,dy);
     out[i]=l<1e-6?[P[i][0],P[i][1]]:[P[i][0]-dy/l*d,P[i][1]+dx/l*d];
   }
+  // En el lado interior de un quiebre cerrado la línea desplazada retrocede y forma un lazo: esos tramos se colapsan en un punto.
+  const inv=i=>(out[i+1][0]-out[i][0])*(P[i+1][0]-P[i][0])+(out[i+1][1]-out[i][1])*(P[i+1][1]-P[i][1])<0;
+  for(let i=0;i<n-1;){
+    if(!inv(i)){i++;continue;}
+    let j=i;while(j<n-1&&inv(j))j++;
+    const mx=(out[i][0]+out[j][0])/2,my=(out[i][1]+out[j][1])/2;
+    for(let q=i;q<=j;q++)out[q]=[mx,my];
+    i=j;
+  }
   return out;
+}
+function medirCamino(P){const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));return L;}
+function enCamino(P,L,s){
+  s=Math.max(0,Math.min(L[L.length-1],s));let lo=0,hi=L.length-1;
+  while(hi-lo>1){const m=(lo+hi)>>1;if(L[m]<=s)lo=m;else hi=m;}
+  const d=L[hi]-L[lo],t=d>0?(s-L[lo])/d:0;
+  return[P[lo][0]+(P[hi][0]-P[lo][0])*t,P[lo][1]+(P[hi][1]-P[lo][1])*t];
 }
 function cercano(P,x,y){
   let m={d:Infinity,i:0,t:0};
@@ -893,7 +910,7 @@ function enMetros(geo,m){
   for(let i=0;i<geo.length-1;i++){const d=hav(geo[i],geo[i+1]);if(d>0&&ac+d>=m)return{i,t:(m-ac)/d};ac+=d;}
   return{i:Math.max(0,geo.length-2),t:1};
 }
-function fKm(m){return (m>=10000?(m/1000).toFixed(1):(m/1000).toFixed(2))+' km';}
+function fKm(m){return (m>=100000?(m/1000).toFixed(1):(m/1000).toFixed(2))+' km';}
 function leerUno(s){const m=/^(\d{1,2})(?:[:.'](\d{1,2}))?$/.exec(s||'');if(!m)return 0;const v=(+m[1])*60+(+(m[2]||0));return v>0?v:0;}
 // Acepta varios ritmos separados por espacio, coma o punto y coma: "5:00 5:30 6:00". Devuelve segundos por km.
 function leerRitmos(s){const out=[];String(s||'').split(/[\s,;]+/).forEach(x=>{const v=leerUno(x);if(v&&out.indexOf(v)<0)out.push(v);});return out;}
@@ -901,12 +918,14 @@ function leerRitmo(s){return leerRitmos(s)[0]||0;}
 // Duración: "50" son minutos, "50:00" min:seg, "1:05:00" h:min:seg. Devuelve segundos.
 function leerTiempo(s){const p=String(s||'').trim().split(':');if(!p[0]||p.length>3||p.some(x=>!/^\d{1,3}$/.test(x)))return 0;const n=p.map(Number);return p.length===1?n[0]*60:p.length===2?n[0]*60+n[1]:n[0]*3600+n[1]*60+n[2];}
 function fTiempo(t){t=Math.round(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=String(t%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+s:m+':'+s;}
+// Cada giro cambia de sentido: los tramos pares cuentan como ida y los impares como vuelta.
 function resumen(r){
-  const n=r.pts.length;let g=r.pts.findIndex(p=>p.giro);
-  if(g<=0||g>=n-1)g=-1;
-  let tot=0,ida=0;
-  r.segs.forEach((s,i)=>{tot+=s.d;if(i<g)ida+=s.d;});
-  return{tot,g,ida:g<0?null:ida,vuelta:g<0?null:tot-ida};
+  const n=r.pts.length,giros=[];
+  r.pts.forEach((p,i)=>{if(p.giro&&i>0&&i<n-1)giros.push(i);});
+  let tot=0,ida=0,l=0;const leg=[];
+  r.segs.forEach((s,i)=>{if(giros.indexOf(i)>=0)l++;leg.push(l);tot+=s.d;if(l%2===0)ida+=s.d;});
+  const g=giros.length?giros[0]:-1;
+  return{tot,g,giros,leg,ida:g<0?null:ida,vuelta:g<0?null:tot-ida};
 }
 function compactar(r){
   return{n:r.nombre||'',
@@ -1031,10 +1050,11 @@ function rotulo(c,txt,x,y,k,o){
 function pintar(c,proj,o){
   const k=o.k,op=ruta.o,n=ruta.pts.length,gw=op.grosor*k,sep=op.separar?gw*0.62:0;
   const sum=resumen(ruta),g=sum.g;
-  const color=i=>(g>=0&&i>=g)?op.cVuelta:op.cIda;
+  const color=i=>sum.leg[i]%2?op.cVuelta:op.cIda;
   const px=ruta.segs.map(s=>desplazar(s.geo.map(q=>proj(q[0],q[1])),s.pend?0:sep,4*k));
   const ptsPx=ruta.pts.map(p=>proj(p.lat,p.lng));
   c.save();c.lineJoin='round';c.lineCap='round';
+  // --- líneas ---
   const traza=i=>{
     const P=px[i];c.beginPath();
     const ini=i>0&&px[i-1].length?px[i-1][px[i-1].length-1]:P[0];
@@ -1049,81 +1069,126 @@ function pintar(c,proj,o){
     c.stroke();
   }
   c.setLineDash([]);
-  // flechas
-  if(op.flechas){
-    const paso=120*k,t=gw*1.25+3*k;let rest=paso/2;
-    for(let i=0;i<px.length;i++){
-      if(ruta.segs[i].pend)continue;
-      const P=px[i];c.fillStyle=color(i);c.strokeStyle='#fff';c.lineWidth=1.2*k;
-      for(let j=0;j<P.length-1;j++){
-        const dx=P[j+1][0]-P[j][0],dy=P[j+1][1]-P[j][1],l=Math.hypot(dx,dy);if(l<1e-6)continue;
-        const ux=dx/l,uy=dy/l;let d=rest;
-        while(d<=l){
-          const x=P[j][0]+ux*d,y=P[j][1]+uy*d;
-          c.beginPath();c.moveTo(x+ux*t*0.75,y+uy*t*0.75);
-          c.lineTo(x-ux*t*0.55-uy*t*0.62,y-uy*t*0.55+ux*t*0.62);
-          c.lineTo(x-ux*t*0.55+uy*t*0.62,y-uy*t*0.55-ux*t*0.62);
-          c.closePath();c.fill();c.stroke();d+=paso;
-        }
-        rest=d-l;
-      }
-    }
-  }
-  // marcas de km
+  // --- anclas de las marcas de km (se dibujan al final, fuera de la línea) ---
+  const kms=[];
   if(op.km&&sum.tot>=1000){
     const paso=sum.tot>40000?5000:1000;let ac=0,sig=paso;
-    c.textAlign='center';c.textBaseline='middle';
     ruta.segs.forEach((s,i)=>{
       if(s.pend){ac+=s.d;while(sig<=ac)sig+=paso;return;}
       const P=px[i],geo=s.geo;
       for(let j=0;j<geo.length-1;j++){
         const d=hav(geo[j],geo[j+1]);
         while(d>0&&ac+d>=sig){
-          const t=(sig-ac)/d,x=P[j][0]+(P[j+1][0]-P[j][0])*t,y=P[j][1]+(P[j+1][1]-P[j][1])*t,num=String(sig/1000);
-          c.beginPath();c.arc(x,y,(num.length>2?10.5:8.5)*k,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=1.5*k;c.strokeStyle='#111';c.stroke();
-          c.fillStyle='#111';c.font=fuente((num.length>2?8:9.5)*k,700);c.fillText(num,x,y+0.5*k);
+          const t=(sig-ac)/d,dx=P[j+1][0]-P[j][0],dy=P[j+1][1]-P[j][1],l=Math.hypot(dx,dy);
+          kms.push({x:P[j][0]+dx*t,y:P[j][1]+dy*t,ux:l>1e-6?dx/l:1,uy:l>1e-6?dy/l:0,num:String(sig/1000)});
           sig+=paso;
         }
         ac+=d;
       }
     });
   }
-  // rótulos de tramo
+  // --- qué puntos se dibujan ---
+  const p0=ptsPx[0],pn=ptsPx[n-1];
+  const cierra=n>2&&(hav([ruta.pts[0].lat,ruta.pts[0].lng],[ruta.pts[n-1].lat,ruta.pts[n-1].lng])<20||Math.hypot(p0[0]-pn[0],p0[1]-pn[1])<15*k);
+  const editor=o.vivo&&!LECTURA,marcas=[];
+  ruta.pts.forEach((p,i)=>{
+    const pri=i===0,ult=i===n-1&&n>1,esGiro=!!p.giro&&i>0&&i<n-1;
+    const tipo=pri?'ini':ult?(cierra?'':'fin'):esGiro?'giro':'int';
+    if(!tipo)return;
+    if(tipo==='int'&&!op.vertices&&!p.etq&&!editor)return;
+    const rol=pri?(cierra?'INICIO · FIN':'INICIO'):tipo==='fin'?'FIN':tipo==='giro'?'GIRO':'';
+    marcas.push({x:ptsPx[i][0],y:ptsPx[i][1],tipo,txt:[rol,p.etq||''].filter(Boolean).join(' '),tenue:tipo==='int'&&!op.vertices&&!p.etq});
+  });
+  // --- flechas: sobre tramos rectos, lejos de puntos y de marcas de km ---
+  if(op.flechas){
+    const paso=95*k,t=gw*1.05+2.5*k,grupos=[];let act=null;
+    px.forEach((P,i)=>{
+      if(ruta.segs[i].pend||P.length<2){act=null;return;}
+      if(!act||act.leg!==sum.leg[i]){act={leg:sum.leg[i],P:[],col:color(i)};grupos.push(act);}
+      for(const q of P)act.P.push(q);
+    });
+    const estorba=m=>marcas.some(q=>!q.tenue&&Math.hypot(q.x-m[0],q.y-m[1])<12*k)||kms.some(q=>Math.hypot(q.x-m[0],q.y-m[1])<8*k);
+    grupos.forEach(G=>{
+      const P=G.P,L=medirCamino(P),T=L[L.length-1];if(T<34*k)return;
+      c.fillStyle=G.col;c.strokeStyle='#fff';c.lineWidth=1.2*k;
+      const poner=(s,estricto)=>{
+        if(s<14*k||s>T-14*k)return false;
+        const a=enCamino(P,L,s-9*k),b=enCamino(P,L,s+9*k),m=enCamino(P,L,s),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);
+        if(l<1e-6)return false;
+        if(estricto&&(l<18*k*0.92||estorba(m)))return false;
+        const ux=dx/l,uy=dy/l,x=m[0],y=m[1];
+        c.beginPath();c.moveTo(x+ux*t*0.75,y+uy*t*0.75);
+        c.lineTo(x-ux*t*0.55-uy*t*0.62,y-uy*t*0.55+ux*t*0.62);
+        c.lineTo(x-ux*t*0.55+uy*t*0.62,y-uy*t*0.55-ux*t*0.62);
+        c.closePath();c.fill();c.stroke();return true;
+      };
+      let puestas=0;
+      for(let s=paso/2;s<T;s+=paso){for(const d of [0,14,-14,28,-28,42,-42]){if(poner(s+d*k,true)){puestas++;break;}}}
+      if(!puestas)poner(T/2,false);
+    });
+  }
+  // --- puntos ---
+  const ocup=[];
+  const libre=(x,y,w,h)=>!ocup.some(r=>x-w/2<r[2]&&x+w/2>r[0]&&y-h/2<r[3]&&y+h/2>r[1]);
+  const toma=(x,y,w,h)=>ocup.push([x-w/2,y-h/2,x+w/2,y+h/2]);
+  const elegir=(cands,w,h)=>{const q=cands.find(z=>libre(z[0],z[1],w,h))||cands[0];toma(q[0],q[1],w,h);return q;};
+  marcas.forEach(m=>{
+    const x=m.x,y=m.y;
+    if(m.tipo==='int'){
+      c.globalAlpha=m.tenue?0.45:1;
+      c.beginPath();c.arc(x,y,3.4*k,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=1.5*k;c.strokeStyle='#111';c.stroke();c.globalAlpha=1;
+      if(!m.tenue)toma(x,y,9*k,9*k);
+    }else if(m.tipo==='ini'){
+      c.beginPath();c.arc(x,y,9*k,0,7);c.fillStyle='#111';c.fill();c.lineWidth=2.2*k;c.strokeStyle='#fff';c.stroke();
+      c.beginPath();c.moveTo(x+5*k,y);c.lineTo(x-3*k,y-4.6*k);c.lineTo(x-3*k,y+4.6*k);c.closePath();c.fillStyle='#fff';c.fill();
+      toma(x,y,22*k,22*k);
+    }else if(m.tipo==='fin'){
+      c.fillStyle='#111';c.fillRect(x-8*k,y-8*k,16*k,16*k);c.lineWidth=2.2*k;c.strokeStyle='#fff';c.strokeRect(x-8*k,y-8*k,16*k,16*k);
+      c.fillStyle='#fff';c.fillRect(x-3.5*k,y-3.5*k,7*k,7*k);
+      toma(x,y,20*k,20*k);
+    }else{
+      c.beginPath();c.arc(x,y,7.5*k,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=3*k;c.strokeStyle='#111';c.stroke();
+      toma(x,y,19*k,19*k);
+    }
+  });
+  // --- rótulos de punto: prueban varias posiciones y toman la primera que no pisa nada ---
+  marcas.forEach(m=>{
+    if(!m.txt)return;
+    c.font=fuente(9.5*k,600);const w=c.measureText(m.txt).width+10*k,h=16.5*k,a=13*k+w/2,b=15*k;
+    const q=elegir([[m.x+a,m.y-b],[m.x+a,m.y+b],[m.x-a,m.y-b],[m.x-a,m.y+b],[m.x,m.y-26*k],[m.x,m.y+26*k],[m.x+a+14*k,m.y-b-14*k],[m.x-a-14*k,m.y+b+14*k]],w,h);
+    rotulo(c,m.txt,q[0],q[1],k,{t:9.5,centro:true,fondo:'#111',tinta:'#fff'});
+  });
+  // --- marcas de km, a un costado con una rayita hasta el punto exacto ---
+  c.textAlign='center';c.textBaseline='middle';
+  kms.forEach(m=>{
+    const r=(m.num.length>2?10.5:8.5)*k,a=gw/2+sep+r+5*k,nx=-m.uy,ny=m.ux;
+    const q=elegir([[m.x+nx*a,m.y+ny*a],[m.x-nx*a,m.y-ny*a],[m.x+nx*(a+15*k),m.y+ny*(a+15*k)],[m.x-nx*(a+15*k),m.y-ny*(a+15*k)],[m.x+nx*(a+30*k),m.y+ny*(a+30*k)],[m.x-nx*(a+30*k),m.y-ny*(a+30*k)]],2*r+2*k,2*r+2*k);
+    c.beginPath();c.moveTo(m.x,m.y);c.lineTo(q[0],q[1]);c.strokeStyle='#fff';c.lineWidth=3.4*k;c.stroke();c.strokeStyle='#111';c.lineWidth=1.4*k;c.stroke();
+    c.beginPath();c.arc(m.x,m.y,1.9*k,0,7);c.fillStyle='#111';c.fill();
+    c.beginPath();c.arc(q[0],q[1],r,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=1.5*k;c.strokeStyle='#111';c.stroke();
+    c.fillStyle='#111';c.font=fuente((m.num.length>2?8:9.5)*k,700);c.textAlign='center';c.textBaseline='middle';c.fillText(m.num,q[0],q[1]+0.5*k);
+  });
+  // --- rótulos de tramo ---
   ruta.segs.forEach((s,i)=>{
     if(s.pend)return;
-    const varios=ruta.segs.length>1,conDist=(op.dist&&varios)||i===o.resalte;
+    // Con muchos tramos la distancia de cada uno ensucia: solo se rotulan los que tienen nombre.
+    const nseg=ruta.segs.length,conDist=(op.dist&&nseg>1&&(nseg<=8||!!s.etq))||i===o.resalte;
     if(!s.etq&&!conDist)return;
     const txt=(s.etq||'')+(s.etq&&conDist?' · ':'')+(conDist?fKm(s.d):'');
     const m=enMetros(s.geo,s.d/2),P=px[i];if(P.length<2)return;
-    const ex=P[m.i+1][0]-P[m.i][0],ey=P[m.i+1][1]-P[m.i][1],el=Math.hypot(ex,ey)||1,fuera=gw/2+13*k;
-    // el rótulo va a la derecha del sentido de avance: en ida y vuelta por el mismo camino no se pisan
-    const x=P[m.i][0]+ex*m.t-ey/el*fuera,y=P[m.i][1]+ey*m.t+ex/el*fuera;
-    rotulo(c,txt,x,y,k,{centro:true});
+    const ex=P[m.i+1][0]-P[m.i][0],ey=P[m.i+1][1]-P[m.i][1],el=Math.hypot(ex,ey)||1,nx=-ey/el,ny=ex/el;
+    const x=P[m.i][0]+ex*m.t,y=P[m.i][1]+ey*m.t;
+    c.font=fuente(10.5*k,600);const w=c.measureText(txt).width+10*k,h=17.5*k,a=gw/2+sep+13*k;
+    const q=i===o.resalte?[x+nx*a,y+ny*a]:elegir([[x+nx*a,y+ny*a],[x-nx*a,y-ny*a],[x+nx*(a+18*k),y+ny*(a+18*k)],[x-nx*(a+18*k),y-ny*(a+18*k)],[x+nx*(a+36*k),y+ny*(a+36*k)],[x-nx*(a+36*k),y-ny*(a+36*k)]],w,h);
+    rotulo(c,txt,q[0],q[1],k,{centro:true});
   });
-  // puntos
-  const cierra=n>2&&hav([ruta.pts[0].lat,ruta.pts[0].lng],[ruta.pts[n-1].lat,ruta.pts[n-1].lng])<20;
-  ruta.pts.forEach((p,i)=>{
-    const x=ptsPx[i][0],y=ptsPx[i][1],pri=i===0,ult=i===n-1&&n>1,esGiro=i===g;
-    let rol=pri?(cierra?'inicio · fin':'inicio'):ult?(cierra?'':'fin'):esGiro?'giro':'';
-    if(!pri&&!ult&&!esGiro){
-      if(!op.puntos&&!o.vivo&&!p.etq)return;
-      c.globalAlpha=(!op.puntos&&o.vivo&&!LECTURA)?0.45:(!op.puntos&&!p.etq?0:1);
-      if(c.globalAlpha>0){c.beginPath();c.arc(x,y,3.6*k,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=1.6*k;c.strokeStyle='#111';c.stroke();}
-      c.globalAlpha=1;
-    }else if(!(ult&&cierra)){
-      c.beginPath();c.arc(x,y,6.5*k,0,7);c.fillStyle=pri?'#111':'#fff';c.fill();c.lineWidth=2.2*k;c.strokeStyle=pri?'#fff':'#111';c.stroke();
-      if(ult){c.beginPath();c.arc(x,y,2.6*k,0,7);c.fillStyle='#111';c.fill();}
-    }
-    const txt=[rol.toUpperCase(),p.etq||''].filter(Boolean).join(' ');
-    if(txt)rotulo(c,txt,x+11*k,y-13*k,k,{t:9.5,fondo:'#111',tinta:'#fff'});
-  });
-  // recuadro de exportación
-  const m=o.marco;
+  // --- recuadro de exportación ---
+  const m=o.marco;let bloque=null;
   if(m&&o.vivo&&!m.libre){
     c.beginPath();c.rect(0,0,W,H);c.rect(m.x,m.y,m.w,m.h);c.fillStyle='rgba(255,255,255,.55)';c.fill('evenodd');
     c.setLineDash([5,4]);c.lineWidth=1;c.strokeStyle='#111';c.strokeRect(m.x+.5,m.y+.5,m.w-1,m.h-1);c.setLineDash([]);
   }
-  // bloque de datos
+  // --- bloque de datos ---
   if(m&&op.bloque&&n>1){
     const u=Math.min(m.w,m.h)/1080,rit=leerRitmo(op.ritmo),lin=[];
     if(ruta.nombre)lin.push({t:ruta.nombre,px:30*u,p:600});
@@ -1137,7 +1202,7 @@ function pintar(c,proj,o){
       bw=Math.max(bw,l.w);bh+=l.px*1.28;
     });
     bw=Math.min(bw+pad*2,m.w-56*u);
-    const bx=m.x+28*u,by=m.y+m.h-28*u-bh;
+    const bx=m.x+28*u,by=m.y+m.h-28*u-bh;bloque={x:bx,y:by,w:bw,h:bh};
     c.fillStyle='rgba(255,255,255,.94)';c.fillRect(bx,by,bw,bh);c.lineWidth=2*u;c.strokeStyle='#111';c.strokeRect(bx,by,bw,bh);
     let y=by+pad;c.textAlign='left';c.textBaseline='middle';
     lin.forEach(l=>{
@@ -1153,7 +1218,7 @@ function pintar(c,proj,o){
     c.fillStyle='#111';c.textAlign='left';c.textBaseline='middle';c.fillText(ATRIB,m.x+m.w-w-10*u,m.y+m.h-15*u);
   }
   c.restore();
-  return{px,pts:ptsPx};
+  return{px,pts:ptsPx,bloque};
 }
 
 // ---------- ruteo (OSRM de FOSSGIS, perfil a pie, máx. 1 petición por segundo) ----------
@@ -1248,11 +1313,11 @@ function borrarPunto(i){
   else{ruta.pts.splice(i,1);ruta.segs.splice(i-1,2,{id:nid(),modo:ruta.o.modo,geo:[],d:0});trazar(i-1);}
   cambio();
 }
-function ponerGiro(i){marca();const ya=ruta.pts[i].giro;ruta.pts.forEach(p=>delete p.giro);if(!ya)ruta.pts[i].giro=true;cambio();}
+function ponerGiro(i){marca();const p=ruta.pts[i];if(p.giro)delete p.giro;else p.giro=true;cambio();}
 function cambiarModo(i){marca();const s=ruta.segs[i];s.modo=s.modo==='ruta'?'recta':'ruta';trazar(i);cambio();}
 function volver(){
   const n=ruta.pts.length;if(n<2)return;
-  marca();ruta.pts.forEach(p=>delete p.giro);ruta.pts[n-1].giro=true;
+  marca();ruta.pts[n-1].giro=true;
   for(let i=n-2;i>=0;i--){
     const p=ruta.pts[i],s=ruta.segs[i];
     ruta.pts.push({id:nid(),lat:p.lat,lng:p.lng});
@@ -1312,16 +1377,16 @@ function pintarResumen(){
   document.title=(ruta.nombre?ruta.nombre+' · ':'')+'RUTAS';
   $('#b-des').disabled=!pila.length;$('#b-re').disabled=!repila.length;
   const n=ruta.pts.length;$('#b-volver').disabled=$('#b-cerrar').disabled=n<2;
-  ['#b-png','#b-jpg','#b-html','#b-enlace','#b-gpx','#b-enc','#b-guardar'].forEach(q=>{$(q).disabled=n<2;});
+  ['#b-png','#b-jpg','#b-html','#b-enlace','#b-gpx','#b-json','#b-enc','#b-guardar'].forEach(q=>{$(q).disabled=n<2;});
 }
 function pintarLista(){
   const l=$('#lista'),s=resumen(ruta),rit=leerRitmo(ruta.o.ritmo);l.textContent='';
   if(!ruta.segs.length){l.appendChild(h('div',{class:'vacio',text:'sin tramos todavía'}));return;}
   let ac=0;
   ruta.segs.forEach((sg,i)=>{
-    if(i===s.g)l.appendChild(h('div',{class:'giro',text:'giro · '+fKm(ac)}));
+    if(s.giros.indexOf(i)>=0)l.appendChild(h('div',{class:'giro',text:'giro · '+fKm(ac)}));
     ac+=sg.d;
-    const num=h('div',{class:'n',text:String(i+1)});num.style.background=(s.g>=0&&i>=s.g)?ruta.o.cVuelta:ruta.o.cIda;
+    const num=h('div',{class:'n',text:String(i+1)});num.style.background=s.leg[i]%2?ruta.o.cVuelta:ruta.o.cIda;
     const nom=LECTURA?h('div',{text:sg.etq||'tramo '+(i+1)})
       :h('input',{type:'text',value:sg.etq||'',placeholder:'tramo '+(i+1),'aria-label':'etiqueta del tramo '+(i+1),
           onfocus:()=>marca(),oninput:e=>{if(e.target.value)sg.etq=e.target.value;else delete sg.etq;cambio(false);}});
@@ -1434,13 +1499,16 @@ function limites(){
   ruta.segs.forEach(s=>s.geo.forEach(q=>b.extend(q)));ruta.pts.forEach(p=>b.extend([p.lat,p.lng]));
   return b;
 }
-function encuadrar(anim){
+function encuadrar(){
   const b=limites();if(!b.isValid())return;
-  if(LECTURA){map.fitBounds(b,{padding:[34,34],maxZoom:17,animate:!!anim});return;}
-  const m=marcoVivo(),pad=Math.max(26,m.w*0.07),bl=ruta.o.bloque?Math.min(m.h*0.24,170):0;
-  map.fitBounds(b,{paddingTopLeft:[m.x+pad,m.y+pad],paddingBottomRight:[W-m.x-m.w+pad,H-m.y-m.h+pad+bl],maxZoom:17,animate:!!anim});
+  if(LECTURA){map.fitBounds(b,{padding:[40,40],maxZoom:17,animate:false});return;}
+  const m=marcoVivo(),pad=Math.max(34,Math.min(m.w,m.h)*0.09);
+  const ajustar=extra=>map.fitBounds(b,{paddingTopLeft:[m.x+pad,m.y+pad],paddingBottomRight:[W-m.x-m.w+pad,H-m.y-m.h+pad+extra],maxZoom:17,animate:false});
+  ajustar(0);redibujar();
+  // Solo se reserva la franja del bloque de datos si la ruta pasa por debajo de él.
+  const q=cache.bloque;
+  if(q&&cache.px.some(P=>P.some(z=>z[0]>q.x-10&&z[0]<q.x+q.w+10&&z[1]>q.y-10&&z[1]<q.y+q.h+10))){ajustar(q.h+14);redibujar();}
 }
-
 // ---------- exportaciones ----------
 function descargar(blob,nombre){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();
@@ -1540,6 +1608,31 @@ function copiarEnlace(){
   const fin=ok=>aviso(LOCAL?'Enlace generado, pero solo sirve cuando la app esté publicada en la web.':ok?'Enlace copiado ('+u.length+' caracteres).':'Copia el enlace del recuadro.');
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(()=>fin(true),()=>fin(false));else fin(false);
 }
+function aJSON(){
+  return JSON.stringify({app:'rutas',version:1,nombre:ruta.nombre||'',
+    puntos:ruta.pts.map(p=>{const q={lat:p.lat,lng:p.lng};if(p.etq)q.etiqueta=p.etq;if(p.giro)q.giro=true;return q;}),
+    tramos:ruta.segs.map(s=>{const q={modo:s.modo,metros:Math.round(s.d*10)/10,geometria:s.geo.map(z=>[+z[0].toFixed(6),+z[1].toFixed(6)])};if(s.etq)q.etiqueta=s.etq;return q;}),
+    opciones:ruta.o},null,1);
+}
+function importarJSON(txt){
+  let j;try{j=JSON.parse(txt);}catch(e){aviso('El archivo no es un JSON válido.');return;}
+  let r=null;
+  try{
+    if(j&&Array.isArray(j.puntos)&&Array.isArray(j.tramos)){
+      r={nombre:String(j.nombre||''),pts:[],segs:[],o:Object.assign({},OPC_DEF,j.opciones||{})};
+      j.puntos.forEach(p=>{const q={id:nid(),lat:+p.lat,lng:+p.lng};if(!isFinite(q.lat)||!isFinite(q.lng))throw new Error('punto');if(p.etiqueta)q.etq=String(p.etiqueta);if(p.giro)q.giro=true;r.pts.push(q);});
+      j.tramos.slice(0,Math.max(0,r.pts.length-1)).forEach((t,i)=>{
+        let geo=(Array.isArray(t.geometria)?t.geometria:[]).map(z=>[+z[0],+z[1]]).filter(z=>isFinite(z[0])&&isFinite(z[1]));
+        if(geo.length<2)geo=[[r.pts[i].lat,r.pts[i].lng],[r.pts[i+1].lat,r.pts[i+1].lng]];
+        const q={id:nid(),modo:t.modo==='recta'?'recta':'ruta',geo,d:largo(geo)};if(t.etiqueta)q.etq=String(t.etiqueta);r.segs.push(q);
+      });
+      r.pts.length=r.segs.length?r.segs.length+1:Math.min(r.pts.length,1);
+    }else if(j&&Array.isArray(j.p)&&Array.isArray(j.s))r=expandir(j,nid);
+  }catch(e){r=null;}
+  if(!r){aviso('Ese JSON no tiene el formato de una ruta.');return;}
+  marca();ruta=r;cola.length=0;sincronizar();aplicarFondo();cambio();encuadrar();
+  aviso('Ruta cargada: '+fKm(resumen(ruta).tot)+'.');
+}
 function importarGPX(txt){
   const x=new DOMParser().parseFromString(txt,'application/xml');
   if(x.querySelector('parsererror')){aviso('El archivo no es un GPX válido.');return;}
@@ -1559,7 +1652,7 @@ function importarGPX(txt){
     const n=(w.querySelector('name')||{}).textContent||'',tipo=(w.querySelector('type')||{}).textContent||'',q=[+w.getAttribute('lat'),+w.getAttribute('lon')];
     r.pts.forEach((p,i)=>{
       if(hav(q,[p.lat,p.lng])>=3)return;
-      if((tipo==='giro'||n==='giro')&&i>0&&i<r.pts.length-1&&!r.pts.some(z=>z.giro))p.giro=true;
+      if((tipo==='giro'||n==='giro')&&i>0&&i<r.pts.length-1)p.giro=true;
       if(n&&n!=='inicio'&&n!=='giro')p.etq=n;
     });
   });
@@ -1597,12 +1690,13 @@ if(!LECTURA){
   document.querySelectorAll('[name=modo]').forEach(e=>e.addEventListener('change',()=>{ruta.o.modo=e.value;cambio(false);}));
   $('#b-des').addEventListener('click',deshacer);$('#b-re').addEventListener('click',rehacer);
   $('#b-volver').addEventListener('click',volver);$('#b-cerrar').addEventListener('click',cerrar);
-  $('#b-nueva').addEventListener('click',nuevaRuta);$('#b-enc').addEventListener('click',()=>encuadrar(true));
+  $('#b-nueva').addEventListener('click',nuevaRuta);$('#b-enc').addEventListener('click',()=>encuadrar());
   $('#b-png').addEventListener('click',()=>exportarImagen('png'));$('#b-jpg').addEventListener('click',()=>exportarImagen('jpg'));
   $('#b-html').addEventListener('click',exportarHTML);$('#b-enlace').addEventListener('click',copiarEnlace);
   $('#b-gpx').addEventListener('click',()=>descargar(new Blob([aGPX(ruta)],{type:'application/gpx+xml'}),slug(ruta.nombre)+'.gpx'));
   $('#b-imp').addEventListener('click',()=>$('#archivo').click());
-  $('#archivo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(importarGPX);e.target.value='';});
+  $('#b-json').addEventListener('click',()=>descargar(new Blob([aJSON()],{type:'application/json'}),slug(ruta.nombre)+'.json'));
+  $('#archivo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{if(/^\s*[{\[]/.test(t))importarJSON(t);else importarGPX(t);});e.target.value='';});
   $('#b-guardar').addEventListener('click',guardarRuta);
   pintarGuardadas();
 }
