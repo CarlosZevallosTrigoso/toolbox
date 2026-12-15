@@ -950,7 +950,7 @@ const espera=ms=>new Promise(r=>setTimeout(r,ms));
 // ---------- estado ----------
 let uid=1;const nid=()=>uid++;
 let ruta={nombre:'',pts:[],segs:[],o:Object.assign({},OPC_DEF)};
-let LECTURA=false;
+let LECTURA=false,IMG=null;
 const pila=[],repila=[];
 let resalte=-1,fijo=-1,cache={px:[],pts:[]},arrastre=null,saltar=false;
 const LOCAL=location.protocol==='file:';
@@ -961,7 +961,7 @@ const leer=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return n
   let c=null;
   try{c=JSON.parse($('#datos').textContent);}catch(e){}
   if(!c&&location.hash.indexOf('#r=')===0){try{c=JSON.parse(deb64(location.hash.slice(3)));}catch(e){c=null;}}
-  if(c){try{ruta=expandir(c,nid);LECTURA=true;}catch(e){}}
+  if(c){try{ruta=expandir(c,nid);LECTURA=true;if(c.img&&c.img.u&&c.img.b)IMG=c.img;}catch(e){}}
   if(!LECTURA){
     const a=leer('rutas.actual');
     if(a&&Array.isArray(a.pts)&&Array.isArray(a.segs)){
@@ -979,6 +979,13 @@ const ATRIB='© OpenStreetMap contributors';
 const teselas=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:'anonymous',
   attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · ruteo <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">OSRM/FOSSGIS</a>'});
 function fondoEf(){return LOCAL?'nada':ruta.o.fondo;}
+// HTML exportado abierto como archivo: OSM no sirve teselas, así que se muestra el mapa que quedó incrustado al exportar.
+const FIJO=LECTURA&&LOCAL&&!!IMG;
+if(FIJO){
+  const lim=L.latLngBounds(IMG.b);
+  L.imageOverlay(IMG.u,lim,{attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
+  map.setMaxZoom((IMG.z||16)+1.5);map.setMinZoom(Math.max(1,(IMG.z||16)-3));
+}
 function aplicarFondo(){
   const f=fondoEf();
   if(f==='nada'){if(map.hasLayer(teselas))map.removeLayer(teselas);}
@@ -1440,6 +1447,56 @@ function descargar(blob,nombre){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
 }
 function cargarImg(url){return new Promise((ok,no)=>{const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='strict-origin-when-cross-origin';im.onload=()=>ok(im);im.onerror=()=>no(new Error('tesela'));im.src=url;});}
+// Dibuja en c las teselas de zoom zt que cubren el rectángulo (X0,Y0,Wo,Ho), medido en píxeles de mundo con teselas de T px.
+async function teselasEn(c,X0,Y0,Wo,Ho,zt,T,tope){
+  const N=Math.pow(2,zt),tx0=Math.floor(X0/T),tx1=Math.floor((X0+Wo-1)/T),ty0=Math.max(0,Math.floor(Y0/T)),ty1=Math.min(N-1,Math.floor((Y0+Ho-1)/T));
+  const lista=[];
+  for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++)lista.push([tx,ty]);
+  if(lista.length>tope)return null;
+  aviso('Componiendo mapa: '+lista.length+' teselas…');
+  let k=0,fallos=0;
+  const obrero=async()=>{
+    while(k<lista.length){
+      const q=lista[k++],tx=q[0],ty=q[1];
+      try{
+        const im=await cargarImg('https://tile.openstreetmap.org/'+zt+'/'+(((tx%N)+N)%N)+'/'+ty+'.png');
+        const x=Math.round(tx*T-X0),y=Math.round(ty*T-Y0);
+        c.drawImage(im,x,y,Math.round((tx+1)*T-X0)-x,Math.round((ty+1)*T-Y0)-y);
+      }catch(e){fallos++;}
+    }
+  };
+  await Promise.all([obrero(),obrero(),obrero(),obrero()]);
+  return{n:lista.length,fallos};
+}
+function aGrises(c,Wo,Ho){
+  try{
+    const id=c.getImageData(0,0,Wo,Ho),d=id.data;
+    for(let i=0;i<d.length;i+=4){const g=255-(255-(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]))*0.8;d[i]=d[i+1]=d[i+2]=g;}
+    c.putImageData(id,0,0);return true;
+  }catch(e){return false;}
+}
+// Mapa fijo de la zona de la ruta, para incrustarlo en el HTML exportado.
+async function imagenFondo(){
+  const f=fondoEf();if(f==='nada')return null;
+  let b=limites();if(!b.isValid())return null;
+  b=b.extend(b.getCenter().toBounds(900)).pad(0.45);
+  // proporción entre 3:4 y 4:3, para que el mapa llene la ventana aunque la ruta sea muy alargada
+  let z=18,cx,cy,w,h;
+  for(;z>1;z--){
+    const nw=map.project(b.getNorthWest(),z),se=map.project(b.getSouthEast(),z),w0=se.x-nw.x,h0=se.y-nw.y;
+    cx=(nw.x+se.x)/2;cy=(nw.y+se.y)/2;w=Math.max(w0,h0*0.75);h=Math.max(h0,w0*0.75);
+    if(Math.max(w,h)<=2200)break;
+  }
+  const X0=Math.floor(cx-w/2),Y0=Math.floor(cy-h/2),Wo=Math.ceil(w),Ho=Math.ceil(h);
+  const cv=document.createElement('canvas');cv.width=Wo;cv.height=Ho;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,Wo,Ho);
+  const r=await teselasEn(c,X0,Y0,Wo,Ho,z,256,150);
+  if(!r||r.fallos>=r.n)return null;
+  if(f==='gris')aGrises(c,Wo,Ho);
+  try{
+    const so=map.unproject([X0,Y0+Ho],z),ne=map.unproject([X0+Wo,Y0],z);
+    return{u:cv.toDataURL('image/jpeg',0.82),b:[[so.lat,so.lng],[ne.lat,ne.lng]],z,fallos:r.fallos};
+  }catch(e){return null;}
+}
 async function exportarImagen(tipo){
   const m=marcoVivo(),s=1080*(+ruta.o.escala||1)/Math.min(m.w,m.h);
   const Wo=Math.round(m.w*s),Ho=Math.round(m.h*s),z0=map.getZoom();
@@ -1448,31 +1505,12 @@ async function exportarImagen(tipo){
   const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,Wo,Ho);
   const fondo=fondoEf();let fallos=0;
   if(fondo!=='nada'){
-    const ze=z0+Math.log2(s),zt=Math.max(0,Math.min(19,Math.round(ze))),T=256*Math.pow(2,ze-zt),N=Math.pow(2,zt);
-    const X0=o0.x*s,Y0=o0.y*s,tx0=Math.floor(X0/T),tx1=Math.floor((X0+Wo-1)/T),ty0=Math.max(0,Math.floor(Y0/T)),ty1=Math.min(N-1,Math.floor((Y0+Ho-1)/T));
-    const lista=[];
-    for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++)lista.push([tx,ty]);
-    if(lista.length>320){aviso('El encuadre pide '+lista.length+' teselas: es demasiado para el servidor de OSM. Acerca el mapa o usa 1080 px.');return;}
-    aviso('Componiendo imagen: '+lista.length+' teselas…');
-    let k=0;
-    const obrero=async()=>{
-      while(k<lista.length){
-        const q=lista[k++],tx=q[0],ty=q[1];
-        try{
-          const im=await cargarImg('https://tile.openstreetmap.org/'+zt+'/'+(((tx%N)+N)%N)+'/'+ty+'.png');
-          const x=Math.round(tx*T-X0),y=Math.round(ty*T-Y0);
-          c.drawImage(im,x,y,Math.round((tx+1)*T-X0)-x,Math.round((ty+1)*T-Y0)-y);
-        }catch(e){fallos++;}
-      }
-    };
-    await Promise.all([obrero(),obrero(),obrero(),obrero()]);
-    if(fondo==='gris'){
-      try{
-        const id=c.getImageData(0,0,Wo,Ho),d=id.data;
-        for(let i=0;i<d.length;i+=4){const g=255-(255-(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]))*0.8;d[i]=d[i+1]=d[i+2]=g;}
-        c.putImageData(id,0,0);
-      }catch(e){aviso('El navegador no permitió procesar las teselas en grises.');}
-    }
+    const ze=z0+Math.log2(s),zt=Math.max(0,Math.min(19,Math.round(ze))),T=256*Math.pow(2,ze-zt);
+    const X0=o0.x*s,Y0=o0.y*s;
+    const r=await teselasEn(c,X0,Y0,Wo,Ho,zt,T,320);
+    if(!r){aviso('El encuadre pide demasiadas teselas para el servidor de OSM. Acerca el mapa o usa 1080 px.');return;}
+    fallos=r.fallos;
+    if(fondo==='gris'&&!aGrises(c,Wo,Ho))aviso('El navegador no permitió procesar las teselas en grises.');
   }
   pintar(c,(la,ln)=>{const p=map.project([la,ln],z0);return[(p.x-o0.x)*s,(p.y-o0.y)*s];},
     {k:s,marco:{x:0,y:0,w:Wo,h:Ho},vivo:false,resalte:-1,atrib:fondo!=='nada'});
@@ -1485,12 +1523,16 @@ async function exportarImagen(tipo){
     },mime,0.92);
   }catch(e){aviso('El navegador bloqueó la exportación de la imagen (teselas sin permiso CORS).');}
 }
-function exportarHTML(){
+async function exportarHTML(){
   const A='<scr'+'ipt id="datos" type="application/json">',B='</scr'+'ipt>',hueco=A+'null'+B,i=FUENTE.indexOf(hueco);
   if(i<0){aviso('No se encontró el punto de inserción de datos en el archivo.');return;}
-  const json=JSON.stringify(compactar(ruta)).replace(/</g,'\\u003c');
-  descargar(new Blob([FUENTE.slice(0,i)+A+json+B+FUENTE.slice(i+hueco.length)],{type:'text/html'}),slug(ruta.nombre)+'.html');
-  aviso('HTML listo. El mapa de fondo solo aparece si el archivo se abre desde un servidor web (no con doble clic).');
+  const datos=compactar(ruta),img=await imagenFondo();
+  if(img)datos.img={u:img.u,b:img.b,z:img.z};
+  const json=JSON.stringify(datos).replace(/</g,'\\u003c');
+  const blob=new Blob([FUENTE.slice(0,i)+A+json+B+FUENTE.slice(i+hueco.length)],{type:'text/html'});
+  descargar(blob,slug(ruta.nombre)+'.html');
+  aviso(img?'HTML listo con el mapa incrustado ('+Math.round(blob.size/1024)+' KB)'+(img.fallos?'; '+img.fallos+' teselas no cargaron.':'. Se puede abrir con doble clic.')
+    :fondoEf()==='nada'?'HTML listo, sin mapa de fondo.':'HTML listo, pero no se pudo incrustar el mapa: abierto con doble clic se verá sin fondo.');
 }
 function copiarEnlace(){
   const u=location.origin+location.pathname+'#r='+b64(JSON.stringify(compactar(ruta)));
@@ -1573,7 +1615,7 @@ tam();sincronizar();aplicarFondo();
 ruta.segs.forEach(s=>{if(s.pend)pedir(s);});
 cambio();
 if(ruta.pts.length>1)encuadrar();
-if(LOCAL)aviso('Abierta como archivo local: OSM no entrega su mapa a páginas sin dirección web. La ruta y los datos funcionan; el fondo aparecerá al publicarla.');
+if(LOCAL&&!FIJO)aviso('Abierta como archivo local: OSM no entrega su mapa a páginas sin dirección web. La ruta y los datos funcionan; el fondo aparecerá al publicarla.');
 </script>
 </body>
 </html>
