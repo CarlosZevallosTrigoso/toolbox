@@ -29,6 +29,10 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
 label.o{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1.5px solid var(--line);border-radius:6px;cursor:pointer;min-height:44px}
 label.o:hover{border-color:var(--brown)}
 label.o:has(input:checked){border-color:var(--mag);background:color-mix(in srgb,var(--mag) 8%,transparent)}
+.tip{display:none;font-size:14px;line-height:1.4;color:var(--soft);margin-top:4px}
+label.o span{display:flex;flex-direction:column}
+label.o:hover .tip,label.o:focus-within .tip{display:block}
+@media(hover:none){.tip{display:block}}
 label.o input{accent-color:var(--mag);width:18px;height:18px;margin-top:3px;flex:none}
 .nav{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
 button{font:600 16px Overpass,system-ui,sans-serif;min-height:44px;padding:0 20px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
@@ -55,7 +59,7 @@ footer a,.src a{color:inherit}
 <body>
 <header>
 <h1>Mapa de clase</h1>
-<p>Catorce preguntas sobre de dónde viene tu ingreso, quién manda sobre tu trabajo y qué tan protegido estás. No miden cuánto ganas: miden en qué relación estás con el capital. Al final verás tu ubicación en un mapa.</p>
+<p>Catorce preguntas sobre de dónde viene tu ingreso, quién manda sobre tu trabajo y qué tan protegido estás. No miden cuánto ganas: miden en qué relación estás con el capital. Al final verás tu ubicación en un mapa. Pasa el cursor sobre cada opción para ver qué significa.</p>
 </header>
 <main>
 <section class="panel" id="quiz" aria-live="polite"></section>
@@ -96,6 +100,22 @@ const Q=[
 {t:'Siguiendo la cadena hacia arriba, ¿para quién termina siendo tu trabajo?',w:'Ninguna posición local está fuera del capitalismo global: cambia el eslabón de la cadena donde te toca estar.',o:['Una transnacional o una cadena de exportación (minería, agroexportación, call center)','Una plataforma digital o clientes del extranjero (apps de reparto o transporte, trabajo remoto)','Una gran empresa nacional, banco o retail','El Estado','Una universidad, ONG u otra institución sin fines de lucro','Pequeños negocios o consumidores de mi zona','Mi propio hogar o familia (trabajo no pagado)']},
 {opt:1,t:'¿Sientes que tu apellido, color de piel, forma de hablar o lugar de origen han pesado en tu vida laboral?',w:'Opcional, no cambia tu punto. Sirve para leer el resultado: en América Latina, la jerarquía étnico-racial heredada de la colonia sigue influyendo en quién llega a cada posición.',o:['Nunca','Sí, en mi contra, alguna vez','Sí, en mi contra, con frecuencia','Sí, a mi favor','Prefiero no responder']},
 {opt:1,t:'¿Con quiénes sientes que compartes intereses económicos?',w:'Opcional, no cambia tu punto. Sirve para comparar cómo te ves con dónde te ubica el mapa.',o:['Con quienes trabajan como yo, por un salario o por encargo','Con la empresa o institución donde trabajo','Con otros emprendedores y dueños de negocio','Con quienes viven de sus inversiones','Con nadie en particular: cada quien se las arregla']}
+];
+const H=[
+['Te paga un empleador a cambio de tu tiempo de trabajo. Incluye planilla, CAS o cualquier sueldo fijo.','Emites recibos a una institución que te contrata. Si es una sola, con horario y jefe, la relación suele ser asalariada aunque el papel diga otra cosa.','Le vendes directamente a quien te compra, sin un empleador en medio y sin pagarle a nadie más.','Tu ingreso sale de lo que producen o venden las personas a las que les pagas.','Vives de cobrar por el uso de algo que posees: un inmueble, dinero prestado o acciones.','Tu ingreso no viene de tu trabajo actual ni de una propiedad, sino de una transferencia.'],
+['Todo tu ingreso viene de tu trabajo.','Por ejemplo, un pequeño alquiler o los intereses de unos ahorros, sin peso real en tu presupuesto.','La propiedad ya es una segunda fuente de ingreso con peso propio.','Tu ingreso de propiedad iguala o supera al de tu trabajo: vives tanto de rentas como de trabajar.'],
+['No le pagas a nadie para que trabaje para ti.','Pagas a alguien por limpieza, cocina o cuidados en tu casa, aunque sea por días.','Un negocio pequeño: trabajas al lado de quienes contratas.','Un negocio que ya requiere organizar y supervisar el trabajo de otros.','Una empresa mediana: el dueño ya no suele trabajar en la producción.','Una empresa grande.'],
+['Nadie depende de tus órdenes.','Organizas el trabajo diario de otros, pero las decisiones importantes las toma alguien más.','Tienes poder sobre la carrera o los recursos de otros, por delegación de quien te contrata.','Tus decisiones definen el rumbo de la organización.'],
+['Tu ritmo lo marca una persona, una línea de producción o una aplicación que asigna tareas.','Las reglas escritas definen tus tareas, plazos y procedimientos, sin espacio para decidir.','Decides cómo hacer las cosas, pero dentro de un marco que otros fijan.','Organizas tu tiempo y tu método con poca supervisión.'],
+['Cualquier persona podría hacer tu trabajo con poca capacitación.','Hace falta un oficio aprendido o una formación técnica.','Tu credencial es necesaria, pero abundante en el mercado: si te vas, hay fila para reemplazarte.','Tu credencial es necesaria y escasa: tu salida le costaría a tu empleador.','Tu valor está en algo que no se compra con un título: un saber raro, un nombre o tus contactos.'],
+['La forma más protegida de empleo: estabilidad, seguro y pensión.','Tienes beneficios, pero el contrato tiene fecha de término o un régimen con menos derechos.','Tu continuidad depende de que te vuelvan a contratar cada ciclo o periodo.','No tienes vacaciones, CTS ni seguro por parte de quien te contrata.','Nada te protege formalmente si pierdes el trabajo o te enfermas.','Trabajas sin empleador, pero cotizas por tu cuenta a salud y pensión.','Trabajas sin empleador y sin cotizar a salud ni pensión.'],
+['Si dejas de cobrar, en semanas no puedes cubrir tus gastos.','Tienes un colchón corto.','Tienes un margen para buscar otra cosa sin urgencia.','Tus ahorros o bienes te dan una autonomía considerable.','Tus bienes generan lo suficiente para vivir sin trabajar.'],
+['La vivienda es tuya o de tu hogar y no debes nada por ella.','Es tuya, pero una parte de tu ingreso va al banco cada mes.','Pagas a un propietario por vivir donde vives.','No pagas vivienda porque alguien de tu familia u otra persona te la provee.','Ocupas la vivienda sin título formal, algo frecuente en los asentamientos humanos.'],
+['No pagas cuotas a nadie.','Pagas cuotas manejables y al día.','Las cuotas pesan bastante en tu presupuesto.','La deuda se lleva la mitad o más de lo que ganas.','Tienes pagos atrasados o figuras en una central de riesgo, lo que te cierra el crédito formal.','Debes a prestamistas fuera del sistema financiero, con intereses altos y cobranza informal.'],
+['Tu ingreso es el principal sostén de tu hogar.','Dos o más personas aportan de manera parecida.','Tu hogar depende sobre todo del ingreso de otra persona.'],
+['Tu trabajo termina en productos o servicios que se venden o exportan al exterior.','Tu trabajo lo asigna o lo paga una empresa del extranjero, a menudo a través de una aplicación.','Trabajas para grandes empresas del país o para ellas como cliente final.','Tu empleador o tu principal cliente es el sector público.','Trabajas para una institución que no reparte utilidades, como una universidad asociativa o una ONG.','Tus clientes son personas o negocios pequeños de tu entorno.','Haces trabajo doméstico o de cuidado sin pago.'],
+['No has sentido que esos rasgos te afecten.','Ha pasado, pero no es lo habitual.','Es una experiencia recurrente.','Esos rasgos te han abierto puertas o te han dado un trato mejor.','No respondes esta pregunta.'],
+['Sientes que tus intereses son los de otros asalariados o trabajadores por encargo.','Sientes que lo que es bueno para tu empleador es bueno para ti.','Te identificas con quienes tienen un negocio propio.','Te identificas con quienes viven de sus inversiones.','No sientes que compartas intereses con ningún grupo.']
 ];
 const T={
 cap:{n:'Capital',p:[92,92],d:'Eres propietario de medios de producción y compras trabajo ajeno a una escala que te permite vivir de la ganancia. En la periferia, buena parte de este capital opera asociado al capital transnacional, como proveedor, socio o intermediario.'},
@@ -183,7 +203,7 @@ const i=S.i,it=Q[i];
 q.innerHTML=`<div id="prog">${Q.map((_,j)=>`<i class="${j===i?'c':ok(j)?'d':''}"></i>`).join('')}</div>
 <p class="k">Pregunta ${i+1} de ${N}${it.opt?' · opcional':''}</p>
 <h2 id="qt">${it.t}</h2><p class="why">${it.w}</p>
-<fieldset aria-labelledby="qt">${it.o.map((o,j)=>`<label class="o"><input type="radio" name="q${i}" id="q${i}o${j}" value="${j}" ${S.a[i]===j?'checked':''}><span>${o}</span></label>`).join('')}</fieldset>
+<fieldset aria-labelledby="qt">${it.o.map((o,j)=>`<label class="o"><input type="radio" name="q${i}" id="q${i}o${j}" value="${j}" ${S.a[i]===j?'checked':''}><span>${o}<small class="tip">${H[i]?.[j]??''}</small></span></label>`).join('')}</fieldset>
 <div class="nav"><button id="back" ${i===0?'disabled':''}>Atrás</button><button class="p" id="next" ${!ok(i)&&!it.opt?'disabled':''}>${i===N-1?'Ver mi ubicación':(it.opt&&!ok(i)?'Saltar':'Siguiente')}</button></div>`;
 q.querySelectorAll('input').forEach(r=>r.addEventListener('change',()=>{S.a[i]=+r.value;draw();save();const nb=$('next');nb.disabled=false;if(i<N-1)nb.textContent='Siguiente';setTimeout(()=>{if(S.i===i){S.i++;render()}},350)}));
 $('back').onclick=()=>{S.i--;render()};
