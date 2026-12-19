@@ -29,10 +29,12 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
 label.o{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1.5px solid var(--line);border-radius:6px;cursor:pointer;min-height:44px}
 label.o:hover{border-color:var(--brown)}
 label.o:has(input:checked){border-color:var(--mag);background:color-mix(in srgb,var(--mag) 8%,transparent)}
-.tip{display:none;font-size:14px;line-height:1.4;color:var(--soft);margin-top:4px}
-label.o span{display:flex;flex-direction:column}
-label.o:hover .tip,label.o:focus-within .tip{display:block}
-@media(hover:none){.tip{display:block}}
+.tip{display:none;font-size:14px;line-height:1.4}
+label.o{position:relative}
+@media(hover:hover){.tip{position:absolute;left:44px;top:calc(100% - 6px);z-index:5;width:max-content;max-width:min(400px,calc(100% - 56px));background:var(--ink);color:var(--land);padding:8px 12px;border-radius:6px;box-shadow:0 4px 14px rgb(0 0 0/.25);pointer-events:none}
+.tip::before{content:"";position:absolute;left:16px;top:-5px;width:10px;height:10px;background:inherit;transform:rotate(45deg)}
+label.o:hover .tip,label.o:focus-visible .tip,label.o:has(input:focus-visible) .tip{display:block}}
+@media(hover:none){.tip{display:block;color:var(--soft);margin-top:4px}label.o span{display:flex;flex-direction:column}}
 label.o input{accent-color:var(--mag);width:18px;height:18px;margin-top:3px;flex:none}
 .nav{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
 button{font:600 16px Overpass,system-ui,sans-serif;min-height:44px;padding:0 20px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
