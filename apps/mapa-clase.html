@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa de clase</title>
-<meta name="claude:search" content="Encuesta de quince preguntas que ubica a quien responde en un plano de posiciones de clase del capitalismo global, con énfasis latinoamericano. Al terminar muestra un mapa de dos ejes, control sobre capital y trabajo, y seguridad, con una posición nombrada, notas sobre ubicaciones múltiples y la inserción en la cadena global. Parecido a un political compass, pero de clase.">
+<meta name="claude:search" content="Encuesta de catorce preguntas que ubica a quien responde en un plano de posiciones de clase del capitalismo global, con énfasis latinoamericano. Al terminar muestra un mapa de dos ejes, control sobre capital y trabajo, y seguridad, con una posición nombrada, notas sobre ubicaciones múltiples y la inserción en la cadena global. Parecido a un political compass, pero de clase.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -55,7 +55,7 @@ footer a,.src a{color:inherit}
 <body>
 <header>
 <h1>Mapa de clase</h1>
-<p>Quince preguntas sobre de dónde viene tu ingreso, quién manda sobre tu trabajo y qué tan protegido estás. No miden cuánto ganas: miden en qué relación estás con el capital. Al final verás tu ubicación en un mapa.</p>
+<p>Catorce preguntas sobre de dónde viene tu ingreso, quién manda sobre tu trabajo y qué tan protegido estás. No miden cuánto ganas: miden en qué relación estás con el capital. Al final verás tu ubicación en un mapa.</p>
 </header>
 <main>
 <section class="panel" id="quiz" aria-live="polite"></section>
@@ -94,8 +94,7 @@ const Q=[
 {t:'¿Cuál es tu situación con las deudas?',w:'El crédito permite al capital financiero apropiarse de una parte del salario, más allá del lugar de trabajo. Quedar reportado excluye del crédito formal y empuja hacia el informal.',o:['No tengo deudas','Al día, y pago menos de una quinta parte de mi ingreso','Al día, pero pago entre una quinta parte y la mitad','Pago la mitad o más de mi ingreso','Estoy atrasado o reportado en centrales de riesgo (Infocorp u otras)','Debo a prestamistas informales (gota a gota u otros)']},
 {t:'¿Quién sostiene económicamente tu hogar?',w:'Muchas personas, sobre todo quienes hacen trabajo de cuidado no pagado, tienen una posición de clase mediada por su hogar.',o:['Principalmente yo','Lo compartimos en partes parecidas','Principalmente otra persona']},
 {t:'Siguiendo la cadena hacia arriba, ¿para quién termina siendo tu trabajo?',w:'Ninguna posición local está fuera del capitalismo global: cambia el eslabón de la cadena donde te toca estar.',o:['Una transnacional o una cadena de exportación (minería, agroexportación, call center)','Una plataforma digital o clientes del extranjero (apps de reparto o transporte, trabajo remoto)','Una gran empresa nacional, banco o retail','El Estado','Una universidad, ONG u otra institución sin fines de lucro','Pequeños negocios o consumidores de mi zona','Mi propio hogar o familia (trabajo no pagado)']},
-{opt:1,t:'Por tus costumbres y antepasados, ¿cómo te identificas?',w:'Opcional, no cambia tu punto. Sirve para leer el resultado: en América Latina, desde la colonia, la clasificación étnico-racial se articuló con las formas de trabajo, y todavía influye en quién llega a cada posición. La pregunta sigue la del Censo 2017 del INEI.',o:['Quechua','Aimara','Nativo o indígena de la Amazonía','Afroperuano o afrodescendiente','Mestizo','Blanco','Otro','Prefiero no responder']},
-{opt:1,t:'¿Sientes que tu apellido, color de piel, forma de hablar o lugar de origen han pesado en tu vida laboral?',w:'Opcional, no cambia tu punto.',o:['Nunca','Sí, en mi contra, alguna vez','Sí, en mi contra, con frecuencia','Sí, a mi favor','Prefiero no responder']},
+{opt:1,t:'¿Sientes que tu apellido, color de piel, forma de hablar o lugar de origen han pesado en tu vida laboral?',w:'Opcional, no cambia tu punto. Sirve para leer el resultado: en América Latina, la jerarquía étnico-racial heredada de la colonia sigue influyendo en quién llega a cada posición.',o:['Nunca','Sí, en mi contra, alguna vez','Sí, en mi contra, con frecuencia','Sí, a mi favor','Prefiero no responder']},
 {opt:1,t:'¿Con quiénes sientes que compartes intereses económicos?',w:'Opcional, no cambia tu punto. Sirve para comparar cómo te ves con dónde te ubica el mapa.',o:['Con quienes trabajan como yo, por un salario o por encargo','Con la empresa o institución donde trabajo','Con otros emprendedores y dueños de negocio','Con quienes viven de sus inversiones','Con nadie en particular: cada quien se las arregla']}
 ];
 const T={
@@ -152,13 +151,13 @@ return n;
 function subj(k){
 const a=S.a,o=[];
 const want={inf:0,ppr:0,pcp:0,pfo:0,pmc:0,dir:1,pro:2,peq:2,ren:3,cap:2,fue:null}[k];
-if(a[14]!=null){
-if(a[14]===4)o.push('Respondiste que no compartes intereses con nadie en particular. Esa respuesta es frecuente y es en sí misma un dato: la experiencia del «cada quien se las arregla» es la forma en que el capitalismo neoliberal se vive desde dentro.');
-else if(want!=null&&a[14]!==want)o.push('Te identificas con «'+Q[14].o[a[14]].toLowerCase()+'», pero el mapa te ubica como '+T[k].n.toLowerCase()+'. Ese desfase entre cómo te ves y dónde estás es justamente lo que el mapeo cognitivo busca hacer visible.');
+if(a[13]!=null){
+if(a[13]===4)o.push('Respondiste que no compartes intereses con nadie en particular. Esa respuesta es frecuente y es en sí misma un dato: la experiencia del «cada quien se las arregla» es la forma en que el capitalismo neoliberal se vive desde dentro.');
+else if(want!=null&&a[13]!==want)o.push('Te identificas con «'+Q[13].o[a[13]].toLowerCase()+'», pero el mapa te ubica como '+T[k].n.toLowerCase()+'. Ese desfase entre cómo te ves y dónde estás es justamente lo que el mapeo cognitivo busca hacer visible.');
 else if(want!=null)o.push('Tu identificación subjetiva coincide con tu ubicación en el mapa.');
 }
-if(a[12]!=null&&a[12]<7){
-o.push('Quijano describe la «colonialidad del poder»: en América Latina, la clasificación racial se articuló con las formas de control del trabajo, y la herencia de esa articulación sigue presente en quién termina en cada posición.'+(a[13]===1||a[13]===2?' Lo que reportas sobre tu vida laboral es consistente con esa lectura.':a[13]===3?' Lo que reportas indica que esa jerarquía también opera a tu favor: la colonialidad del poder no solo excluye, también distribuye ventajas.':''));
+if(a[12]>=1&&a[12]<=3){
+o.push('Quijano describe la «colonialidad del poder»: en América Latina, la clasificación racial se articuló con las formas de control del trabajo, y la herencia de esa articulación sigue presente en quién termina en cada posición.'+(a[12]<=2?' Lo que reportas sobre tu vida laboral es consistente con esa lectura.':a[12]===3?' Lo que reportas indica que esa jerarquía también opera a tu favor: la colonialidad del poder no solo excluye, también distribuye ventajas.':''));
 }
 return o;
 }
@@ -201,7 +200,7 @@ ${s.length?`<h3>Cómo te ves y dónde estás</h3>${s.map(v=>`<p>${v}</p>`).join(
 <div class="nav"><button class="p" id="copy">Copiar resultado</button><button id="redo">Revisar respuestas</button><button id="reset">Empezar de nuevo</button></div>
 <p class="k" id="cmsg" aria-live="polite"></p>
 <details><summary>Cómo se calcula y en qué se basa</summary>
-<p class="src">El eje horizontal suma la fuente del ingreso, las rentas, el número de personas contratadas, la autoridad, el control del propio trabajo y la calificación. El eje vertical suma la protección laboral, el colchón del hogar, la vivienda, la deuda y la calificación. La posición nombrada no sale de la cercanía en el plano sino de reglas relacionales: primero quién compra trabajo ajeno, luego quién vive de la propiedad, y solo después la autoridad, la calificación y la protección. Las tres preguntas opcionales no mueven el punto.</p>
+<p class="src">El eje horizontal suma la fuente del ingreso, las rentas, el número de personas contratadas, la autoridad, el control del propio trabajo y la calificación. El eje vertical suma la protección laboral, el colchón del hogar, la vivienda, la deuda y la calificación. La posición nombrada no sale de la cercanía en el plano sino de reglas relacionales: primero quién compra trabajo ajeno, luego quién vive de la propiedad, y solo después la autoridad, la calificación y la protección. Las dos preguntas opcionales no mueven el punto.</p>
 <ul class="src">
 <li>Erik Olin Wright, <i>Class Counts</i> (1997) y <i>Understanding Class</i> (2015): ubicaciones contradictorias, rentas de calificación y de lealtad, ubicaciones mediadas.</li>
 <li>Alejandro Portes y Kelly Hoffman, <a href="https://muse.jhu.edu/article/40566">«Latin American Class Structures»</a>, <i>Latin American Research Review</i> (2003): proletariado informal y microempresarios.</li>
