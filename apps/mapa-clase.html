@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de clase</title>
+<meta name="claude:search" content="Encuesta de quince preguntas que ubica a quien responde en un plano de posiciones de clase del capitalismo global, con énfasis latinoamericano. Cada respuesta mueve un punto sobre un mapa de dos ejes, control sobre capital y trabajo, y seguridad. Al final entrega una posición nombrada, notas sobre ubicaciones múltiples y la inserción en la cadena global. Parecido a un political compass, pero de clase.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#bfe3ee,#0d1c24);--land:light-dark(#fbfbf2,#13262f);--ink:light-dark(#13242e,#e6eef0);--soft:light-dark(#4a5d66,#9fb3ba);--brown:light-dark(#a8551b,#d9894f);--mag:light-dark(#d6127e,#ff4fa8);--line:light-dark(#d9dccb,#24404c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--sea);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+header{padding:28px max(4vw,16px) 8px;max-width:1240px;margin:auto}
+h1{font-weight:800;font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px}
+header p{margin:0;max-width:68ch;color:var(--soft)}
+main{max-width:1240px;margin:auto;padding:16px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#mapbox{order:-1}}
+.panel{background:var(--land);border-radius:6px;padding:clamp(18px,3vw,30px);box-shadow:0 1px 0 var(--line)}
+#prog{display:flex;gap:4px;margin-bottom:16px}
+#prog i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+#prog i.d{background:var(--brown)}#prog i.c{background:var(--mag)}
+.k{font-size:14px;color:var(--soft);margin:0 0 6px}
+h2{font-size:clamp(21px,2.4vw,26px);line-height:1.2;margin:0 0 10px;font-weight:800}
+.why{font-size:15px;color:var(--soft);margin:0 0 18px;border-left:3px solid var(--brown);padding-left:10px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+label.o{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1.5px solid var(--line);border-radius:6px;cursor:pointer;min-height:44px}
+label.o:hover{border-color:var(--brown)}
+label.o:has(input:checked){border-color:var(--mag);background:color-mix(in srgb,var(--mag) 8%,transparent)}
+label.o input{accent-color:var(--mag);width:18px;height:18px;margin-top:3px;flex:none}
+.nav{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+button{font:600 16px Overpass,system-ui,sans-serif;min-height:44px;padding:0 20px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.p{background:var(--ink);color:var(--land)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,label.o:focus-within{outline:3px solid var(--mag);outline-offset:2px}
+#mapbox{position:sticky;top:12px}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:Overpass,system-ui,sans-serif}
+.anc{fill:var(--soft);font-size:3.1px}
+.cap{font-size:14px;color:var(--soft);margin:10px 0 0}
+#res h2{font-size:clamp(28px,4vw,40px);line-height:1.05;color:var(--mag)}
+#res h3{font-size:17px;margin:22px 0 6px}
+#res ul{padding-left:20px;margin:6px 0}#res li{margin:6px 0}
+.src{font-size:14px;color:var(--soft)}
+details{margin-top:22px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+footer{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 32px;font-size:14px;color:var(--soft)}
+footer a,.src a{color:inherit}
+@media(prefers-reduced-motion:no-preference){#dot{transition:cx .5s,cy .5s}}
+</style>
+</head>
+<body>
+<header>
+<h1>Mapa de clase</h1>
+<p>Quince preguntas sobre de dónde viene tu ingreso, quién manda sobre tu trabajo y qué tan protegido estás. No miden cuánto ganas: miden en qué relación estás con el capital. El punto magenta se mueve con cada respuesta.</p>
+</header>
+<main>
+<section class="panel" id="quiz" aria-live="polite"></section>
+<section class="panel" id="mapbox">
+<svg id="map" viewBox="-14 -6 122 122" role="img" aria-label="Plano de posiciones de clase">
+<rect x="0" y="0" width="100" height="100" fill="var(--sea)" opacity=".45"/>
+<g id="grid"></g>
+<path d="M0 100 Q30 92 45 70 T100 0" fill="none" stroke="var(--brown)" stroke-width=".4" stroke-dasharray="1.5 1.2" opacity=".6"/>
+<g id="anchors"></g>
+<line x1="0" y1="100" x2="100" y2="100" stroke="var(--ink)" stroke-width=".5"/>
+<line x1="0" y1="0" x2="0" y2="100" stroke="var(--ink)" stroke-width=".5"/>
+<text x="50" y="107" text-anchor="middle" font-size="3.6" fill="var(--ink)" font-weight="600">Control sobre capital y trabajo ajeno →</text>
+<text x="-5" y="50" text-anchor="middle" font-size="3.6" fill="var(--ink)" font-weight="600" transform="rotate(-90 -5 50)">Seguridad y protección →</text>
+<text x="1" y="112" font-size="3" fill="var(--soft)">vende su fuerza de trabajo</text>
+<text x="100" y="112" font-size="3" fill="var(--soft)" text-anchor="end">compra trabajo ajeno</text>
+<circle id="halo" r="5" fill="var(--mag)" opacity="0"/>
+<circle id="dot" cx="50" cy="50" r="2.4" fill="var(--mag)" stroke="var(--land)" stroke-width=".8" opacity="0"/>
+</svg>
+<p class="cap" id="cap">Responde la primera pregunta para aparecer en el mapa.</p>
+</section>
+</main>
+<footer>Instrumento de autoubicación, primera versión. No es una medición estadística validada: es una herramienta para pensar la propia posición. Las respuestas no se guardan ni se envían a ningún lado.</footer>
+
+<script>
+{
+const Q=[
+{t:'¿De dónde viene la mayor parte de tu ingreso?',w:'Vivir de un salario, de una ganancia o de una renta es la diferencia básica entre posiciones de clase.',o:['Sueldo o salario de un empleador (empresa, Estado, ONG)','Recibos por honorarios a una o pocas organizaciones','Trabajo por mi cuenta, sin empleados (venta, oficio, servicio, encargos)','Un negocio propio con personas trabajando para mí','Alquileres, intereses, dividendos u otras rentas','Pensión, apoyo del Estado o de mi familia']},
+{t:'Además, ¿recibes dinero de propiedades o inversiones?',w:'Un cuarto alquilado, intereses, acciones o un negocio en el que no trabajas. Una misma persona puede ocupar más de una posición a la vez.',o:['No','Algo, pero es menos de una décima parte de lo que gano','Una parte importante, entre un décimo y un tercio','Tanto o más que lo que gano trabajando']},
+{t:'¿Cuántas personas trabajan pagadas por ti o por tu negocio?',w:'Comprar la fuerza de trabajo de otros es la relación que define al empleador, aunque sea en pequeño.',o:['Ninguna','Solo trabajo del hogar remunerado (limpieza, cuidado)','De 1 a 4','De 5 a 19','De 20 a 99','100 o más']},
+{t:'En tu trabajo, ¿qué poder tienes sobre el trabajo de otras personas?',w:'Quien dirige trabajo ajeno por encargo del capital ocupa una posición contradictoria: es asalariado y a la vez ejerce el mando.',o:['Ninguno','Coordino o superviso, pero no decido contrataciones ni presupuestos','Decido contrataciones, metas o presupuestos de un área','Dirijo la organización o una parte grande de ella']},
+{t:'¿Quién decide cómo, cuándo y a qué ritmo haces tu trabajo?',w:'Control sobre el propio proceso de trabajo: el jefe, la máquina, el algoritmo o tú.',o:['Otros lo deciden casi todo (un jefe, una máquina, una app)','Tengo algo de margen dentro de reglas fijas','Decido yo la mayor parte']},
+{t:'Si dejaras tu trabajo mañana, ¿qué tan difícil sería reemplazarte?',w:'Un saber escaso o una credencial permiten cobrar por encima del valor medio del trabajo: una «renta de calificación».',o:['Fácil: cualquiera aprende en días o semanas','Toma meses, o requiere un oficio o título técnico','Requiere título universitario, colegiatura o experiencia larga','Muy difícil: saber escaso, posgrado, red o reputación propia']},
+{t:'¿Qué protección tiene tu trabajo principal?',w:'En el Perú y buena parte de América Latina la mayoría trabaja en la informalidad: la frontera entre lo protegido y lo desprotegido divide a la clase trabajadora.',o:['Planilla con contrato indefinido, seguro de salud y pensión','Planilla a plazo fijo o régimen especial (CAS, MYPE)','Recibos por honorarios, sin beneficios','Sin contrato ni seguro','Soy independiente o empleador y aporto a salud y pensión','Soy independiente o empleador y no aporto']},
+{t:'Si mañana perdieras tu ingreso principal, ¿cuánto tiempo podría sostenerse tu hogar?',w:'Tener o no un colchón mide cuánto dependes de vender tu trabajo cada mes.',o:['Menos de un mes','De 1 a 3 meses','De 3 a 12 meses','Más de un año','Indefinidamente: no dependo de trabajar']},
+{t:'¿Cuál es tu situación de vivienda?',w:'La vivienda es el patrimonio principal de la mayoría de hogares, y en las ciudades peruanas la propiedad con título no es la norma.',o:['Propia y pagada','Propia, con hipoteca','Alquilada','Cedida o vivo con mi familia','Posesión sin título de propiedad']},
+{t:'¿Qué parte de tu ingreso mensual se va en pagar deudas?',w:'El crédito permite al capital financiero apropiarse de una parte del salario, más allá del lugar de trabajo.',o:['Nada','Menos de una quinta parte','Entre una quinta parte y la mitad','La mitad o más','Debo a prestamistas informales (gota a gota u otros)']},
+{t:'¿Quién sostiene económicamente tu hogar?',w:'Muchas personas, sobre todo quienes hacen trabajo de cuidado no pagado, tienen una posición de clase mediada por su hogar.',o:['Principalmente yo','Lo compartimos en partes parecidas','Principalmente otra persona']},
+{t:'Siguiendo la cadena hacia arriba, ¿para quién termina siendo tu trabajo?',w:'Ninguna posición local está fuera del capitalismo global: cambia el eslabón de la cadena donde te toca estar.',o:['Una transnacional o una cadena de exportación (minería, agroexportación, call center)','Una plataforma digital o clientes del extranjero (apps de reparto o transporte, trabajo remoto)','Una gran empresa nacional, banco o retail','El Estado','Pequeños negocios o consumidores de mi zona','Mi propio hogar o familia (trabajo no pagado)']},
+{opt:1,t:'Por tus costumbres y antepasados, ¿cómo te identificas?',w:'Opcional, no cambia tu punto. La pregunta sigue la del Censo 2017 del INEI. En América Latina, la clasificación racial se articuló históricamente con las formas de trabajo.',o:['Quechua','Aimara','Nativo o indígena de la Amazonía','Afroperuano o afrodescendiente','Mestizo','Blanco','Otro','Prefiero no responder']},
+{opt:1,t:'¿Sientes que tu apellido, color de piel, forma de hablar o lugar de origen han pesado en tu vida laboral?',w:'Opcional, no cambia tu punto.',o:['Nunca','Alguna vez','Con frecuencia','Prefiero no responder']},
+{opt:1,t:'¿Con quiénes sientes que compartes intereses económicos?',w:'Opcional, no cambia tu punto. Sirve para comparar cómo te ves con dónde te ubica el mapa.',o:['Con quienes trabajan como yo, por un salario o por encargo','Con la empresa o institución donde trabajo','Con otros emprendedores y dueños de negocio','Con quienes viven de sus inversiones','Con nadie en particular: cada quien se las arregla']}
+];
+const T={
+cap:{n:'Capital',p:[92,92],d:'Eres propietario de medios de producción y compras trabajo ajeno a una escala que te permite vivir de la ganancia. En la periferia, buena parte de este capital opera asociado al capital transnacional, como proveedor, socio o intermediario.'},
+ren:{n:'Rentista',p:[80,84],d:'Tu ingreso viene sobre todo de la propiedad (inmuebles, activos financieros), sin organizar directamente la producción. Es una posición que crece con la financiarización: se cobra por el acceso a algo escaso, no por producir.'},
+peq:{n:'Pequeña burguesía empleadora',p:[64,46],d:'Tienes un negocio y contratas a pocas personas, y probablemente trabajas a su lado. Portes y Hoffman llaman a esta franja «microempresarios»: compran trabajo ajeno, pero dependen del crédito, de proveedores grandes y de mercados que no controlan.'},
+pro:{n:'Profesional independiente',p:[40,58],d:'Trabajas por tu cuenta y vendes un saber escaso o acreditado. Eres dueño de tus medios de trabajo, sin explotar trabajo ajeno: es la pequeña burguesía tradicional, sostenida por credenciales.'},
+inf:{n:'Proletariado informal',p:[18,14],d:'Trabajas por tu cuenta o en condiciones sin protección, en actividades de subsistencia. Aunque formalmente seas «independiente», no controlas capital ni mercado. Portes y Hoffman ubican aquí a la mayoría de los trabajadores latinoamericanos.'},
+ppr:{n:'Proletariado precario',p:[11,34],d:'Vendes tu fuerza de trabajo a un empleador sin protección suficiente: contratos cortos, honorarios o informalidad. Es la condición asalariada sin las garantías que la hacían soportable.'},
+pfo:{n:'Proletariado formal',p:[13,68],d:'Vendes tu fuerza de trabajo con contrato y protección social. En América Latina es una franja minoritaria de la clase trabajadora, y por eso a veces se percibe a sí misma como «clase media».'},
+pmc:{n:'Asalariado experto',p:[30,80],d:'Eres asalariado, pero tu calificación escasa te da autonomía y un ingreso por encima del valor medio del trabajo. Wright lo llama una ubicación contradictoria por calificación; los Ehrenreich, clase profesional-gerencial.'},
+dir:{n:'Directivo',p:[46,84],d:'Eres asalariado, pero ejerces por delegación el mando del capital sobre el trabajo de otros. Wright llama «renta de lealtad» a la parte de tu ingreso que paga esa lealtad.'},
+fue:{n:'Ubicación mediada',p:[6,22],d:'No vives directamente de tu propio trabajo pagado ni de tu propiedad. Tu posición de clase pasa por la de tu hogar o por el Estado, y quien hace trabajo de cuidado no pagado sostiene la reproducción de la fuerza de trabajo de otros.'}
+};
+const G=['Estás en el eslabón que provee materias primas o servicios baratos al centro del sistema. Es la posición clásica de la periferia en la división internacional del trabajo: el valor se produce aquí y se realiza en otra parte.','Tu trabajo lo organiza una plataforma con sede fuera del país, y el algoritmo cumple la función del capataz. Es una de las formas más directas de conexión con el capital global, sin la mediación de un empleador local.','Trabajas para el capital nacional concentrado, que a su vez depende del crédito, la tecnología y los mercados globales. Es el eslabón intermedio de la cadena.','Trabajas para el Estado, que regula y garantiza las condiciones de la acumulación y cuyo presupuesto depende en buena parte de la renta extractiva y de la deuda.','Estás en la economía local, donde circula el ingreso que bajó de los eslabones superiores. Parece lejos del capital global, pero sus precios, créditos e insumos vienen de él.','Tu trabajo no pagado reproduce la fuerza de trabajo que el resto de la cadena usa. La teoría de la reproducción social lo considera la base invisible de toda la estructura.'];
+
+const $=id=>document.getElementById(id);
+let S={i:0,a:[]};
+const N=Q.length;
+const ok=i=>S.a[i]!=null;
+
+function score(){
+const a=S.a,g=(i,arr,d=0)=>a[i]==null?d:arr[a[i]];
+let x=g(0,[10,8,28,35,80,6])+g(1,[0,4,12,25])+g(2,[0,3,8,18,30,42])+g(3,[0,4,10,15])+g(4,[0,3,7])+g(5,[0,2,5,8]);
+let y=g(6,[35,25,10,0,22,6],12)+g(7,[0,8,16,26,35],10)+g(8,[15,10,4,6,3],6)+g(9,[10,7,3,0,0],5)+g(5,[0,2,4,5],1);
+return [Math.min(98,Math.max(2,x)),Math.min(98,Math.max(2,y))];
+}
+function classify(x,y){
+const a=S.a,f=a[0],e=a[2]??0,au=a[3]??0,c=a[5]??0,r=a[1]??0,fm=a[6];
+if(e>=4)return'cap';
+if(f===4||(r===3&&f!==3))return'ren';
+if(f===3||(f===2&&e>=2))return'peq';
+if(f===5)return'fue';
+if(f===2)return(y>=45&&c>=2)?'pro':'inf';
+if(au>=2)return'dir';
+if(c>=2&&y>=50)return'pmc';
+if(y>=45&&(fm===0||fm===1))return'pfo';
+return'ppr';
+}
+function notes(k,y){
+const a=S.a,n=[];
+if(a[1]>=2&&k!=='ren'&&k!=='cap')n.push('Ubicación múltiple: una parte importante de tu ingreso viene de la propiedad. Eres a la vez '+T[k].n.toLowerCase()+' y, en parte, rentista. Wright insiste en que estas posiciones superpuestas no son una anomalía sino algo común.');
+if(a[2]===1)n.push('Empleas trabajo del hogar remunerado: dentro de tu casa ocupas la posición de empleador. En el Perú es una relación feminizada y racializada, heredera de formas de servidumbre.');
+if(a[0]===1)n.push('Asalariado encubierto: si trabajas con recibos por honorarios para una sola organización, con horario y jefe, la relación es asalariada aunque el contrato diga otra cosa.');
+if(a[10]===2&&k!=='fue')n.push('Ubicación mediada: aunque tengas ingreso propio, tu horizonte material depende sobre todo de la persona que sostiene tu hogar.');
+if(a[9]>=3)n.push('Endeudamiento alto: una parte grande de tu ingreso pasa al capital financiero. Lapavitsas llama a esto «expropiación financiera», una explotación que ocurre fuera del lugar de trabajo.');
+if(a[4]===0&&a[11]===1)n.push('Gestión algorítmica: una aplicación hace de capataz. La relación de mando existe aunque no haya un jefe visible.');
+if(a[8]===4)n.push('Tu vivienda no tiene título. Esa falta de propiedad formal limita el crédito y la seguridad, y es parte de lo que distingue la informalidad latinoamericana.');
+return n;
+}
+function subj(k){
+const a=S.a,o=[];
+const want={inf:0,ppr:0,pfo:0,pmc:0,dir:1,pro:2,peq:2,ren:3,cap:2,fue:null}[k];
+if(a[14]!=null){
+if(a[14]===4)o.push('Respondiste que no compartes intereses con nadie en particular. Esa respuesta es frecuente y es en sí misma un dato: la experiencia del «cada quien se las arregla» es la forma en que el capitalismo neoliberal se vive desde dentro.');
+else if(want!=null&&a[14]!==want)o.push('Te identificas con «'+Q[14].o[a[14]].toLowerCase()+'», pero el mapa te ubica como '+T[k].n.toLowerCase()+'. Ese desfase entre cómo te ves y dónde estás es justamente lo que el mapeo cognitivo busca hacer visible.');
+else if(want!=null)o.push('Tu identificación subjetiva coincide con tu ubicación en el mapa.');
+}
+if(a[12]!=null&&a[12]<7){
+o.push('Quijano describe la «colonialidad del poder»: en América Latina, la clasificación racial se articuló con las formas de control del trabajo, y la herencia de esa articulación sigue presente en quién termina en cada posición.'+(a[13]===1||a[13]===2?' Lo que reportas sobre tu vida laboral es consistente con esa lectura.':''));
+}
+return o;
+}
+function grid(){
+let s='';for(let i=1;i<10;i++){s+=`<line x1="${i*10}" y1="0" x2="${i*10}" y2="100" stroke="var(--line)" stroke-width=".25"/><line x1="0" y1="${i*10}" x2="100" y2="${i*10}" stroke="var(--line)" stroke-width=".25"/>`}
+$('grid').innerHTML=s;
+$('anchors').innerHTML=Object.entries(T).map(([k,t])=>{const[x,y]=t.p,Y=100-y,anc=x>70?'end':'start',dx=x>70?-2:2;return`<g id="a-${k}"><circle cx="${x}" cy="${Y}" r="1" fill="var(--brown)"/><text class="anc" x="${x+dx}" y="${Y+1}" text-anchor="${anc}">${t.n}</text></g>`}).join('');
+}
+function draw(){
+const any=S.a.slice(0,12).some(v=>v!=null);
+const [x,y]=score(),d=$('dot'),h=$('halo');
+d.setAttribute('cx',x);d.setAttribute('cy',100-y);d.setAttribute('opacity',any?1:0);
+h.setAttribute('cx',x);h.setAttribute('cy',100-y);h.setAttribute('opacity',any?.18:0);
+const done=S.i>=N;
+if(done){const k=classify(x,y);document.querySelectorAll('#anchors text').forEach(t=>t.style.fontWeight=t.parentNode.id==='a-'+k?800:400);}
+$('cap').textContent=any?(done?'Tu ubicación final. Los puntos marrones son posiciones de referencia.':'Tu ubicación provisional. Se ajusta con cada respuesta.'):'Responde la primera pregunta para aparecer en el mapa.';
+}
+function render(){
+const P=$('prog'),q=$('quiz');
+if(S.i>=N){result();draw();save();return}
+const i=S.i,it=Q[i];
+q.innerHTML=`<div id="prog">${Q.map((_,j)=>`<i class="${j===i?'c':ok(j)?'d':''}"></i>`).join('')}</div>
+<p class="k">Pregunta ${i+1} de ${N}${it.opt?' · opcional':''}</p>
+<h2 id="qt">${it.t}</h2><p class="why">${it.w}</p>
+<fieldset aria-labelledby="qt">${it.o.map((o,j)=>`<label class="o"><input type="radio" name="q${i}" id="q${i}o${j}" value="${j}" ${S.a[i]===j?'checked':''}><span>${o}</span></label>`).join('')}</fieldset>
+<div class="nav"><button id="back" ${i===0?'disabled':''}>Atrás</button><button class="p" id="next" ${!ok(i)&&!it.opt?'disabled':''}>${i===N-1?'Ver mi ubicación':(it.opt&&!ok(i)?'Saltar':'Siguiente')}</button></div>`;
+q.querySelectorAll('input').forEach(r=>r.addEventListener('change',()=>{S.a[i]=+r.value;draw();save();const nb=$('next');nb.disabled=false;if(i<N-1)nb.textContent='Siguiente';setTimeout(()=>{if(S.i===i){S.i++;render()}},350)}));
+$('back').onclick=()=>{S.i--;render()};
+$('next').onclick=()=>{S.i++;render()};
+draw();save();
+}
+function result(){
+const [x,y]=score(),k=classify(x,y),t=T[k],n=notes(k,y),s=subj(k),g=S.a[11];
+const txt=[`Mapa de clase: ${t.n}`,t.d,...n,g!=null?G[g]:'',...s].filter(Boolean).join('\n\n');
+$('quiz').innerHTML=`<div id="res"><p class="k">Tu posición en el mapa</p><h2>${t.n}</h2><p>${t.d}</p>
+${n.length?`<h3>Matices de tu ubicación</h3><ul>${n.map(v=>`<li>${v}</li>`).join('')}</ul>`:''}
+${g!=null?`<h3>Tu eslabón en la cadena global</h3><p>${G[g]}</p>`:''}
+${s.length?`<h3>Cómo te ves y dónde estás</h3>${s.map(v=>`<p>${v}</p>`).join('')}`:''}
+<div class="nav"><button class="p" id="copy">Copiar resultado</button><button id="redo">Revisar respuestas</button><button id="reset">Empezar de nuevo</button></div>
+<p class="k" id="cmsg" aria-live="polite"></p>
+<details><summary>Cómo se calcula y en qué se basa</summary>
+<p class="src">El eje horizontal suma la fuente del ingreso, las rentas, el número de personas contratadas, la autoridad, el control del propio trabajo y la calificación. El eje vertical suma la protección laboral, el colchón del hogar, la vivienda, la deuda y la calificación. La posición nombrada no sale de la cercanía en el plano sino de reglas relacionales: primero quién compra trabajo ajeno, luego quién vive de la propiedad, y solo después la autoridad, la calificación y la protección. Las tres preguntas opcionales no mueven el punto.</p>
+<ul class="src">
+<li>Erik Olin Wright, <i>Class Counts</i> (1997) y <i>Understanding Class</i> (2015): ubicaciones contradictorias, rentas de calificación y de lealtad, ubicaciones mediadas.</li>
+<li>Alejandro Portes y Kelly Hoffman, <a href="https://muse.jhu.edu/article/40566">«Latin American Class Structures»</a>, <i>Latin American Research Review</i> (2003): proletariado informal y microempresarios.</li>
+<li>Aníbal Quijano, «Colonialidad del poder, eurocentrismo y América Latina» (2000).</li>
+<li>Barbara y John Ehrenreich, «The Professional-Managerial Class» (1977).</li>
+<li>Costas Lapavitsas, <i>Profiting Without Producing</i> (2013): expropiación financiera.</li>
+<li>Fredric Jameson, «Cognitive Mapping» (1988).</li>
+</ul></details></div>`;
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(txt);$('cmsg').textContent='Resultado copiado.'}catch(e){$('cmsg').textContent='No se pudo copiar desde aquí.'}};
+$('redo').onclick=()=>{S.i=0;render()};
+$('reset').onclick=()=>{S={i:0,a:[]};document.querySelectorAll('#anchors text').forEach(t=>t.style.fontWeight=400);render()};
+}
+function save(){window.claude?.hot?.snapshot?.(()=>S)}
+function start(d){if(d&&Array.isArray(d.a))S={i:d.i|0,a:d.a};grid();render()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
