@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa de clase</title>
-<meta name="claude:search" content="Encuesta de quince preguntas que ubica a quien responde en un plano de posiciones de clase del capitalismo global, con énfasis latinoamericano. Cada respuesta mueve un punto sobre un mapa de dos ejes, control sobre capital y trabajo, y seguridad. Al final entrega una posición nombrada, notas sobre ubicaciones múltiples y la inserción en la cadena global. Parecido a un political compass, pero de clase.">
+<meta name="claude:search" content="Encuesta de quince preguntas que ubica a quien responde en un plano de posiciones de clase del capitalismo global, con énfasis latinoamericano. Al terminar muestra un mapa de dos ejes, control sobre capital y trabajo, y seguridad, con una posición nombrada, notas sobre ubicaciones múltiples y la inserción en la cadena global. Parecido a un political compass, pero de clase.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -36,6 +36,8 @@ button.p{background:var(--ink);color:var(--land)}
 button:disabled{opacity:.35;cursor:default}
 button:focus-visible,label.o:focus-within{outline:3px solid var(--mag);outline-offset:2px}
 #mapbox{position:sticky;top:12px}
+body:not(.done) #mapbox{display:none}
+body:not(.done) main{grid-template-columns:minmax(0,1fr);max-width:780px}
 svg{display:block;width:100%;height:auto}
 svg text{font-family:Overpass,system-ui,sans-serif}
 .anc{fill:var(--soft);font-size:3.1px}
@@ -53,7 +55,7 @@ footer a,.src a{color:inherit}
 <body>
 <header>
 <h1>Mapa de clase</h1>
-<p>Quince preguntas sobre de dónde viene tu ingreso, quién manda sobre tu trabajo y qué tan protegido estás. No miden cuánto ganas: miden en qué relación estás con el capital. El punto magenta se mueve con cada respuesta.</p>
+<p>Quince preguntas sobre de dónde viene tu ingreso, quién manda sobre tu trabajo y qué tan protegido estás. No miden cuánto ganas: miden en qué relación estás con el capital. Al final verás tu ubicación en un mapa.</p>
 </header>
 <main>
 <section class="panel" id="quiz" aria-live="polite"></section>
@@ -169,10 +171,11 @@ d.setAttribute('cx',x);d.setAttribute('cy',100-y);d.setAttribute('opacity',any?1
 h.setAttribute('cx',x);h.setAttribute('cy',100-y);h.setAttribute('opacity',any?.18:0);
 const done=S.i>=N;
 if(done){const k=classify(x,y);document.querySelectorAll('#anchors text').forEach(t=>t.style.fontWeight=t.parentNode.id==='a-'+k?800:400);}
-$('cap').textContent=any?(done?'Tu ubicación final. Los puntos marrones son posiciones de referencia.':'Tu ubicación provisional. Se ajusta con cada respuesta.'):'Responde la primera pregunta para aparecer en el mapa.';
+$('cap').textContent='Tu ubicación. Los puntos marrones son posiciones de referencia.';
 }
 function render(){
 const P=$('prog'),q=$('quiz');
+document.body.classList.toggle('done',S.i>=N);
 if(S.i>=N){result();draw();save();return}
 const i=S.i,it=Q[i];
 q.innerHTML=`<div id="prog">${Q.map((_,j)=>`<i class="${j===i?'c':ok(j)?'d':''}"></i>`).join('')}</div>
