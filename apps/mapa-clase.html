@@ -34,6 +34,7 @@ label.o{position:relative}
 @media(hover:hover){.tip{position:absolute;left:44px;top:calc(100% - 6px);z-index:5;width:max-content;max-width:min(400px,calc(100% - 56px));background:var(--ink);color:var(--land);padding:8px 12px;border-radius:6px;box-shadow:0 4px 14px rgb(0 0 0/.25);pointer-events:none}
 .tip::before{content:"";position:absolute;left:16px;top:-5px;width:10px;height:10px;background:inherit;transform:rotate(45deg)}
 label.o:hover .tip,label.o:focus-visible .tip,label.o:has(input:focus-visible) .tip{display:block}}
+@media(hover:hover) and (min-width:1240px){.tip{left:calc(100% + 14px);top:50%;transform:translateY(-50%);width:260px;max-width:none}.tip::before{left:-5px;top:calc(50% - 5px)}}
 @media(hover:none){.tip{display:block;color:var(--soft);margin-top:4px}label.o span{display:flex;flex-direction:column}}
 label.o input{accent-color:var(--mag);width:18px;height:18px;margin-top:3px;flex:none}
 .nav{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
