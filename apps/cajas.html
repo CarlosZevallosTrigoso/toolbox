@@ -53,6 +53,8 @@ input[type=radio],input[type=checkbox]{accent-color:var(--moss);width:17px;heigh
 .nota{color:var(--dim);font-size:13px;margin-top:6px}
 .campo{display:grid;gap:6px;margin-bottom:14px}
 .campo input{width:100%}
+.nombre{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:12px}
+#c-extnota{margin:-6px 0 16px}
 .check{align-items:flex-start;margin-top:4px}
 .check input{margin-top:2px}
 .accion{margin-top:26px}
@@ -117,7 +119,12 @@ footer{margin-top:44px;color:var(--dim);font-size:13px;border-top:1px solid var(
       </div>
     </section>
     <section>
-      <div class="campo"><label for="c-nombre">Nombre de la caja</label><input id="c-nombre" spellcheck="false" autocomplete="off"></div>
+      <div class="nombre">
+        <div class="campo"><label for="c-nombre">Nombre de la caja</label><input id="c-nombre" spellcheck="false" autocomplete="off"></div>
+        <div class="campo"><label for="c-ext">Extensión</label><input id="c-ext" value="zip" list="exts" maxlength="13" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="ninguna" aria-describedby="c-extnota"></div>
+      </div>
+      <datalist id="exts"><option value="zip"><option value="dat"><option value="bin"><option value="bak"></datalist>
+      <p class="nota" id="c-extnota" hidden></p>
       <label class="check"><input type="checkbox" id="c-ocultar"><span>Ocultar los nombres de los archivos<br><span class="nota">Sin esto, cualquiera puede ver los nombres y tamaños, aunque no el contenido. Con esto, fuera de esta app hay que descomprimir dos veces.</span></span></label>
     </section>
     <div class="accion"><button class="pri" id="c-ir" disabled>Cerrar caja</button></div>
@@ -137,7 +144,7 @@ footer{margin-top:44px;color:var(--dim);font-size:13px;border-top:1px solid var(
 
 <div id="p-abrir" role="tabpanel" aria-labelledby="t-abrir" hidden>
   <div class="ranuras">
-    <button class="ranura" id="a-caja"><b>1. Caja (.zip)</b><span id="a-caja-t">Arrástrala o elígela</span></button>
+    <button class="ranura" id="a-caja"><b>1. Caja</b><span id="a-caja-t">Arrástrala o elígela</span></button>
     <button class="ranura" id="a-key"><b>2. Key (.json)</b><span id="a-key-t">Arrástralo o elígelo</span></button>
   </div>
   <section id="a-manual">
@@ -241,6 +248,8 @@ function sinRepetir(ruta, usados) {
   usados.add(r.toLowerCase());
   return r;
 }
+function limpiarExt(s) { return s.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12); }
+function sinExt(s) { return s.replace(/(.)\.(?=\d*[a-z])[a-z0-9]{1,12}$/i, '$1'); }
 function limpiarNombre(s) { return s.trim().replace(/\.zip$/i, '').replace(/[\/\\<>:"|?*\u0000-\u001f]/g, '-').replace(/^\.+/, '').slice(0, 120); }
 function peso(n) {
   if (n < 1000) return n + ' B';
@@ -461,15 +470,16 @@ $('c-ir').onclick = async () => {
   if (ocupado || !archivos.length) return;
   error('');
   const clave = $('c-clave').value, ocultar = $('c-ocultar').checked, lista = archivos.slice();
-  let nombre = (limpiarNombre($('c-nombre').value) || 'caja') + '.zip', handle = null;
+  const ext = limpiarExt($('c-ext').value), mime = ext === 'zip' ? 'application/zip' : 'application/octet-stream';
+  let nombre = (limpiarNombre($('c-nombre').value) || 'caja') + (ext && '.' + ext), handle = null;
   if (window.showSaveFilePicker) {
-    try { handle = await showSaveFilePicker({ suggestedName: nombre, types: [{ description: 'Caja ZIP', accept: { 'application/zip': ['.zip'] } }] }); nombre = handle.name; }
+    try { handle = await showSaveFilePicker({ suggestedName: nombre, ...(ext && { types: [{ description: 'Caja', accept: { [mime]: ['.' + ext] } }] }) }); nombre = handle.name; }
     catch (e) { if (e.name === 'AbortError') return; handle = null; } // sin permiso: se arma en memoria
   }
   await trabajar('Cerrando la caja…', async signal => {
     let blob, sink;
     try {
-      sink = handle ? await handle.createWritable() : new zip.BlobWriter('application/zip');
+      sink = handle ? await handle.createWritable() : new zip.BlobWriter(mime);
       await empacar(sink, lista, clave, ocultar, signal, f => avance('Cerrando la caja…', f));
       blob = handle ? await handle.getFile() : await sink.getData();
       await comprobar(blob, clave, ocultar ? 1 : lista.length, signal, f => avance('Comprobando que abre…', f));
@@ -480,7 +490,7 @@ $('c-ir').onclick = async () => {
       }
       throw e;
     }
-    hecho = { nombre, clave, blob, key: hacerKey(nombre, clave, new Date()), nkey: nombre.replace(/\.zip$/i, '') + '.key.json' };
+    hecho = { nombre, clave, blob, key: hacerKey(nombre, clave, new Date()), nkey: sinExt(nombre) + '.key.json' };
     keyPendiente = !propia;
     $('h-res').textContent = `${cuantos(lista.length)}, ${peso(suma(lista))}. La caja pesa ${peso(blob.size)}.`;
     $('h-caja').textContent = nombre; $('h-key').textContent = hecho.nkey;
@@ -509,7 +519,7 @@ async function recibir(files) {
     if (b[0] === 0x50 && b[1] === 0x4b) { cerrarAbierta(); caja = f; $('a-caja-t').textContent = `${f.name}, ${peso(f.size)}`; $('a-caja').classList.add('ok'); continue; }
     const k = f.size < 65536 ? leerKey(await f.text()) : null;
     if (k) { key = k; $('a-key-t').textContent = f.name; $('a-key').classList.add('ok'); $('a-clave').value = ''; }
-    else error(`«${f.name}» no es una caja ZIP ni un key de esta app.`);
+    else error(`«${f.name}» no es una caja ni un key de esta app.`);
   }
   refrescar();
   if (caja && !abierta && key) abrir(key.clave, true);
@@ -562,7 +572,7 @@ async function carpetaNueva(raiz, nombre) {
 }
 $('a-todo').onclick = async () => {
   if (abierta.length === 1) return bajarUno(0);
-  const lista = abierta, total = suma(lista) || 1, nombre = limpiarNombre(caja.name) || 'caja'; let raiz = null;
+  const lista = abierta, total = suma(lista) || 1, nombre = limpiarNombre(sinExt(caja.name)) || 'caja'; let raiz = null;
   if (window.showDirectoryPicker) {
     try { raiz = await showDirectoryPicker({ mode: 'readwrite' }); }
     catch (e) { if (e.name !== 'AbortError') error(explicar(e)); return; }
@@ -602,6 +612,11 @@ $('a-otra').onclick = () => {
   $('a-caja').classList.remove('ok'); $('a-key').classList.remove('ok'); refrescar(); $('a-caja').focus();
 };
 
+$('c-ext').oninput = () => {
+  const x = limpiarExt($('c-ext').value), n = $('c-extnota'); n.hidden = x === 'zip';
+  n.textContent = `Se guardará ${x ? 'como .' + x : 'sin extensión'}. No parecerá un ZIP a simple vista, pero quien examine el archivo lo sabrá. Aquí se abre igual; para otros programas quizá debas volver a ponerle .zip.`;
+};
+$('c-ext').onchange = () => { $('c-ext').value = limpiarExt($('c-ext').value); $('c-ext').oninput(); };
 nombreNuevo(); nuevaClave();
 </script>
 </body>
