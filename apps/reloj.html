@@ -16,7 +16,7 @@
 :root.claro{--bg:#fff;--ink:#000;--dim:#6b6b6b;--line:#dcdcdc;--rojo:#c4261b;--verde:#17793a}
 html,body{height:100%;background:var(--bg);color:var(--ink);font:12px/1.4 var(--mono);overflow:hidden;-webkit-text-size-adjust:100%}
 button{font:inherit;color:var(--dim);background:none;border:0;cursor:pointer;min-height:44px;padding:0 6px}
-button:hover{color:var(--ink)}
+@media (hover:hover){button:hover{color:var(--ink)}}
 :focus-visible{outline:1px solid var(--ink);outline-offset:-4px}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 #fuegos{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
@@ -78,11 +78,17 @@ li small:last-child{text-align:right;align-self:center}
 #sig li:first-child{color:var(--ink)}
 @media (orientation:portrait){#mapa{overflow-y:auto}#mapa svg{flex:none}#sig{grid-template-columns:minmax(0,1fr)}#sig li,#sig li:nth-child(n+4){display:block;white-space:normal;padding:4px 0}}
 @media (max-height:500px){#sig li:nth-child(n+3){display:none}#sig{grid-template-columns:1fr 1fr}#mapa{padding-top:2px}#m-z{padding:3px 0}}
+.sin-ms .t i{display:none}
+.sin-ms .r{--f:min(19vw,29vh);width:calc(var(--f)*4.8)}
+.sin-ms.con-mundo .r{--f:min(19vw,13vh);width:calc(var(--f)*4.8)}
+@media (orientation:landscape) and (max-height:500px){.sin-ms .r{--f:min(19vw,24vh)}}
+#ms{margin-right:4px}#ms[aria-pressed=true]{color:var(--ink)}#ms[aria-pressed=false]{text-decoration:line-through}
+@media (max-width:360px){header{padding:4px 6px;white-space:nowrap}header button{padding:0 3px!important;margin-right:2px!important;font-size:11px}}
 </style>
 </head>
 <body>
 <canvas id="fuegos" aria-hidden="true"></canvas>
-<header><button id="titulo" title="Recargar">reloj</button><span><span id="sim-c"><button id="sim" aria-pressed="false" title="Ver cómo será la medianoche (S)">simular</button><button id="sim-x" title="Quitar este botón" aria-label="Quitar el botón de simular">×</button></span><button id="fmt" title="Formato de 12 o 24 horas (H)" aria-label="Formato de hora"><span>12</span>/<span>24</span></button><button id="inv" title="Invertir (I)">invertir</button></span></header>
+<header><button id="titulo" title="Recargar">reloj</button><span><span id="sim-c"><button id="sim" aria-pressed="false" title="Ver cómo será la medianoche (S)">simular</button><button id="sim-x" title="Quitar este botón" aria-label="Quitar el botón de simular">×</button></span><button id="ms" aria-pressed="true" title="Mostrar u ocultar las milésimas (.)" aria-label="Milésimas">.000</button><button id="fmt" title="Formato de 12 o 24 horas (H)" aria-label="Formato de hora"><span>12</span>/<span>24</span></button><button id="inv" title="Invertir (I)">invertir</button></span></header>
 <main>
   <section class="r" id="cuenta"><p><span id="c-l"></span><span id="c-d"></span></p><div class="t" role="timer" aria-live="off"><span></span><i></i></div></section>
   <section class="r" id="hora"><div class="t" role="timer" aria-live="off"><span></span><i></i></div><p><span><span id="ap"></span><span id="h-l"></span></span><span id="h-s">sincronizando…</span></p></section>
@@ -217,7 +223,7 @@ const poner=(n,v)=>{if(n.textContent!==v)n.textContent=v};
 const anioMeta=d=>d.getMonth()===0&&d.getDate()<3?d.getFullYear():d.getFullYear()+1;
 const lugar=Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop().replace(/_/g," ");
 const fecha=new Intl.DateTimeFormat("es",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-let ultimo=-1, doce=false;
+let ultimo=-1, doce=false, milis=true;
 const hora=h=>doce?h%12||12:h, ampm=h=>h<12?"a. m.":"p. m.";
 function pintar(){
   vigilar();
@@ -226,7 +232,7 @@ function pintar(){
   const fiesta=d.getMonth()===0&&d.getDate()===1; $("#cuenta").classList.toggle("llego",fiesta);
   if(fiesta) poner(cT,String(d.getFullYear()));
   else{
-    const f=new Date(d.getFullYear()+1,0,1)-t, s=Math.floor(f/1000), dias=Math.floor(s/86400);
+    const f=new Date(d.getFullYear()+1,0,1)-t, s=milis?Math.floor(f/1000):Math.ceil(f/1000), dias=Math.floor(s/86400);
     poner(cT,p2(Math.floor(s/3600)%24)+":"+p2(Math.floor(s/60)%60)+":"+p2(s%60)); poner(cM,"."+p3(f%1000));
     poner($("#c-d"),dias?dias+(dias===1?" día +":" días +"):"");
   }
@@ -369,7 +375,7 @@ const invertir=()=>{claro=!claro;tema(claro);colorear();guardar(claro?"1":"0")};
 $("#titulo").onclick=()=>location.reload(); $("#inv").onclick=invertir;
 $("#mundo-b").onclick=e=>abrir("lista",e.currentTarget); $("#mapa-b").onclick=e=>abrir("mapa",e.currentTarget);
 $("#t-l").onclick=()=>abrir("lista"); $("#t-m").onclick=()=>abrir("mapa"); $("#m-x").onclick=$("main").onclick=()=>abrir("");
-addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey)return;if(e.key==="Escape")abrir("");const k=e.key.toLowerCase();if(k==="i")invertir();if(k==="h")cambiar();if(k==="s"){verSim(true);simular(!sim)}if(k==="m")abrir(vista==="mapa"?"":"mapa",$("#mapa-b"))});
+addEventListener("keydown",e=>{if(e.metaKey||e.ctrlKey)return;if(e.key==="Escape")abrir("");const k=e.key.toLowerCase();if(k==="i")invertir();if(k==="h")cambiar();if(k===".")cambiarMs();if(k==="s"){verSim(true);simular(!sim)}if(k==="m")abrir(vista==="mapa"?"":"mapa",$("#mapa-b"))});
 const formato=v=>{doce=v;ultimo=-1;const [a,b]=$("#fmt").children;a.className=v?"on":"";b.className=v?"":"on";$("#fmt").setAttribute("aria-label","Formato de "+(v?12:24)+" horas; cambiar a "+(v?24:12))};
 const cambiar=()=>{formato(!doce);try{localStorage.setItem("reloj-12",doce?"1":"0")}catch(e){}};
 let d12=false;try{d12=localStorage.getItem("reloj-12")==="1"}catch(e){} formato(d12); $("#fmt").onclick=cambiar;
@@ -377,6 +383,9 @@ const verSim=v=>{$("#sim-c").hidden=!v;try{localStorage.setItem("reloj-sin-simul
 let sinSim=false;try{sinSim=localStorage.getItem("reloj-sin-simular")==="1"}catch(e){}
 verSim(!sinSim||/[?&]simular\b/.test(location.search)); // ?simular en la dirección devuelve el botón
 $("#sim").onclick=()=>simular(!sim); $("#sim-x").onclick=()=>{if(sim)simular(false);verSim(false)};
+const verMs=v=>{milis=v;document.body.classList.toggle("sin-ms",!v);$("#ms").setAttribute("aria-pressed",v)};
+const cambiarMs=()=>{verMs(!milis);try{localStorage.setItem("reloj-sin-ms",milis?"0":"1")}catch(e){}};
+try{verMs(localStorage.getItem("reloj-sin-ms")!=="1")}catch(e){} $("#ms").onclick=cambiarMs;
 /* pantalla encendida mientras se mira */
 const despierta=()=>{if("wakeLock" in navigator&&document.visibilityState==="visible")navigator.wakeLock.request("screen").catch(()=>{})};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){despierta();sincronizar()}});
