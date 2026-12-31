@@ -15,7 +15,7 @@
 }
 body{min-height:100vh;background:var(--bg);color:var(--ink);font:14px/1.5 var(--mono)}
 [hidden]{display:none!important}
-button,input{font:inherit;color:var(--ink);background:var(--bg2);border:1px solid var(--line2);border-radius:2px;padding:8px 12px}
+button,input,select{font:inherit;color:var(--ink);background:var(--bg2);border:1px solid var(--line2);border-radius:2px;padding:8px 12px}
 button{cursor:pointer;min-height:40px}
 button:hover:not(:disabled){border-color:var(--moss)}
 button:disabled{opacity:.4;cursor:default}
@@ -52,7 +52,7 @@ input[type=radio],input[type=checkbox]{accent-color:var(--moss);width:17px;heigh
 .fuerza.mal{color:var(--orange)}
 .nota{color:var(--dim);font-size:13px;margin-top:6px}
 .campo{display:grid;gap:6px;margin-bottom:14px}
-.campo input{width:100%}
+.campo input,.campo select{width:100%;min-height:40px}
 .nombre{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:12px}
 #c-extnota{margin:-6px 0 16px}
 .check{align-items:flex-start;margin-top:4px}
@@ -121,9 +121,9 @@ footer{margin-top:44px;color:var(--dim);font-size:13px;border-top:1px solid var(
     <section>
       <div class="nombre">
         <div class="campo"><label for="c-nombre">Nombre de la caja</label><input id="c-nombre" spellcheck="false" autocomplete="off"></div>
-        <div class="campo"><label for="c-ext">Extensión</label><input id="c-ext" value="zip" list="exts" maxlength="13" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="ninguna" aria-describedby="c-extnota"></div>
+        <div class="campo"><label for="c-extsel">Extensión</label><select id="c-extsel" aria-describedby="c-extnota"><option value="zip">.zip</option><option value="dat">.dat</option><option value="bin">.bin</option><option value="bak">.bak</option><option value="">ninguna</option><option value="otra">otra…</option></select></div>
       </div>
-      <datalist id="exts"><option value="zip"><option value="dat"><option value="bin"><option value="bak"></datalist>
+      <div class="campo" id="c-extotra" hidden><label for="c-ext">Escribe la extensión</label><input id="c-ext" value="zip" maxlength="13" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></div>
       <p class="nota" id="c-extnota" hidden></p>
       <label class="check"><input type="checkbox" id="c-ocultar"><span>Ocultar los nombres de los archivos<br><span class="nota">Sin esto, cualquiera puede ver los nombres y tamaños, aunque no el contenido. Con esto, fuera de esta app hay que descomprimir dos veces.</span></span></label>
     </section>
@@ -306,7 +306,7 @@ $('prog-x').onclick = () => ocupado && ocupado.abort();
 function refrescar() {
   $('c-ir').disabled = !!ocupado || !archivos.length || !$('c-clave').value;
   $('a-ir').disabled = !!ocupado || !caja || !$('a-clave').value;
-  for (const b of document.querySelectorAll('#c-form button:not(#c-ir),#c-form input,#c-form textarea,#a-cont button,.ranura,[role=tab]')) b.disabled = !!ocupado;
+  for (const b of document.querySelectorAll('#c-form button:not(#c-ir),#c-form input,#c-form select,#c-form textarea,#a-cont button,.ranura,[role=tab]')) b.disabled = !!ocupado;
 }
 function filas(ul, items, boton) {
   ul.replaceChildren(...items.slice(0, TOPE_FILAS).map((x, i) => {
@@ -615,6 +615,11 @@ $('a-otra').onclick = () => {
 $('c-ext').oninput = () => {
   const x = limpiarExt($('c-ext').value), n = $('c-extnota'); n.hidden = x === 'zip';
   n.textContent = `Se guardará ${x ? 'como .' + x : 'sin extensión'}. No parecerá un ZIP a simple vista, pero quien examine el archivo lo sabrá. Aquí se abre igual; para otros programas quizá debas volver a ponerle .zip.`;
+};
+$('c-extsel').onchange = () => {
+  const v = $('c-extsel').value, otra = v === 'otra';
+  $('c-extotra').hidden = !otra; $('c-ext').value = otra ? '' : v; $('c-ext').oninput();
+  if (otra) $('c-ext').focus();
 };
 $('c-ext').onchange = () => { $('c-ext').value = limpiarExt($('c-ext').value); $('c-ext').oninput(); };
 nombreNuevo(); nuevaClave();
